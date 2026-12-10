@@ -1,0 +1,27 @@
+[package]
+name = "analytics-kit"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Portfolio analytics: drawdown (max-DD, underwater, recovery), HHI concentration, and the growing quant math core — golden-fixture validated, no_std core"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/WyattAu/analytics-kit"
+keywords = ["quant", "drawdown", "hhi", "concentration", "no-std"]
+categories = ["mathematics", "science", "no-std"]
+exclude = [".github/"]
+
+[features]
+default = []
+std = []
+json = ["std", "dep:serde", "dep:serde_json"]
+
+[dependencies]
+thiserror = { version = "2", default-features = false }
+serde = { version = "1", default-features = false, features = ["derive", "alloc"], optional = true }
+serde_json = { version = "1", features = ["std"], optional = true }
+
+[dev-dependencies]
+serde_json = "1"
+
+[package.metadata.docs.rs]
+all-features = true

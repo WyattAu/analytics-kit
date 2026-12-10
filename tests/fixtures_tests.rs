@@ -1,0 +1,66 @@
+//! Golden-fixture tests (N-02): the expected values were computed by
+//! an independent reference implementation (python), stored as
+//! estate.data fixture envelopes, and compared here.
+
+use std::path::PathBuf;
+
+use serde_json::json;
+
+
+fn fixture(name: &str) -> serde_json::Value {
+    let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    p.push("tests/fixtures");
+    p.push(name);
+    serde_json::from_str(&std::fs::read_to_string(p).expect("fixture")).expect("fixture json")
+}
+
+
+#[test]
+fn drawdown_matches_golden_fixture() {
+    let fx = fixture("drawdown-basic.json");
+    let prices: Vec<f64> = fx["data"]["input_prices"]
+        .as_array().unwrap()
+        .iter().map(|v| v.as_f64().unwrap()).collect();
+    let dd = analytics_kit::drawdown::analyze(&prices);
+    let expected_max: f64 = fx["data"]["expected_max_drawdown"].as_f64().unwrap();
+    assert!((dd.max_drawdown - expected_max).abs() < 1e-12); // exact: -0.5
+    let expected_underwater: Vec<f64> = fx["data"]["expected_underwater"]
+        .as_array().unwrap()
+        .iter().map(|v| v.as_f64().unwrap()).collect();
+    assert_eq!(expected_underwater.len(), dd.underwater.len());
+    for (e, a) in expected_underwater.iter().zip(&dd.underwater) {
+        assert!((e - a.fraction).abs() < 1e-9, "{} vs {}", e, a.fraction);
+    }
+    let expected_recovery = fx["data"]["expected_recovery_index"].as_u64();
+    assert_eq!(dd.recovery_index.map(|i| i as u64), expected_recovery);
+}
+
+#[test]
+fn hhi_matches_golden_fixtures() {
+    let fx = fixture("hhi-basic.json");
+    for case in fx["data"]["cases"].as_array().unwrap() {
+        let weights: Vec<i64> = case["weights_bp"].as_array().unwrap()
+            .iter().map(|v| v.as_i64().unwrap()).collect();
+        let expected = case["expected_hhi"].as_i64().unwrap();
+        assert_eq!(analytics_kit::concentration::hhi(&weights).expect("hhi"), expected);
+    }
+}
+
+#[test]
+fn hhi_rejects_wrong_sum() {
+    assert_eq!(
+        analytics_kit::concentration::hhi(&[5000, 3000, 1000])
+            .unwrap_err(),
+        analytics_kit::concentration::hhi(&[5000, 3000, 1000]).unwrap_err()
+    );
+    // direct: weights summing to 9000 must error
+    let err = analytics_kit::concentration::hhi(&[5000, 3000, 1000]);
+    assert!(err.is_err());
+}
+
+#[test]
+fn fixture_envelope_shape() {
+    let fx = fixture("drawdown-basic.json");
+    assert_eq!(fx["fmt"], json!("estate.data"));
+    assert_eq!(fx["kind"], json!("quant.fixture.v1"));
+}

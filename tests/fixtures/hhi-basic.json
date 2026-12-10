@@ -1,0 +1,35 @@
+{
+ "fmt": "estate.data",
+ "ver": 1,
+ "kind": "quant.fixture.v1",
+ "updatedAt": "2026-12-10T00:00:00Z",
+ "data": {
+  "cases": [
+   {
+    "name": "concentrated",
+    "weights_bp": [
+     6000,
+     3000,
+     1000
+    ],
+    "expected_hhi": 46000000
+   },
+   {
+    "name": "equal-10",
+    "weights_bp": [
+     1000,
+     1000,
+     1000,
+     1000,
+     1000,
+     1000,
+     1000,
+     1000,
+     1000,
+     1000
+    ],
+    "expected_hhi": 10000000
+   }
+  ]
+ }
+}
