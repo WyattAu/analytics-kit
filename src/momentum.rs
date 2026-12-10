@@ -4,6 +4,7 @@
 //! lookback of n_days. One output per observation with a full
 //! lookback behind it.
 
+use alloc::vec::Vec;
 /// Rolling relative strength series. Length =
 /// `closes.len() − n_days` (or 0 when there is no full lookback).
 #[must_use]
