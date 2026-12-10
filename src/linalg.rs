@@ -2,6 +2,7 @@
 //! matrix inverse. Powers the frontier solver; shared by analytics
 //! modules. No dependencies, `no_std` safe.
 
+use alloc::vec;
 use alloc::vec::Vec;
 
 /// Solve `A x = b` in place: reduces the augmented system, returns x.
