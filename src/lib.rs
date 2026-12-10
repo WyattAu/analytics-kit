@@ -68,6 +68,10 @@ pub mod drawdown {
 }
 
 pub mod factor_regression;
+pub mod frontier;
+pub mod linalg;
+pub mod overlap;
+pub mod stylebox;
 pub mod tail;
 
 // omega analytics live in the tail module (threshold-based); re-exported

@@ -1,0 +1,37 @@
+{
+ "fmt": "estate.data",
+ "ver": 1,
+ "kind": "quant.fixture.v1",
+ "updatedAt": "2026-12-10T00:00:00Z",
+ "data": {
+  "name": "overlap-spy-qqq",
+  "holdings_a": {
+   "AAPL": 7.1,
+   "MSFT": 6.8,
+   "NVDA": 5.9,
+   "AMZN": 3.8,
+   "META": 2.6,
+   "GOOGL": 2.1,
+   "BRK.B": 2.0,
+   "AVGO": 1.8,
+   "LLY": 1.5,
+   "TSLA": 1.4
+  },
+  "holdings_b": {
+   "NVDA": 9.2,
+   "AAPL": 8.5,
+   "MSFT": 7.8,
+   "AMZN": 5.1,
+   "META": 4.2,
+   "AVGO": 3.8,
+   "TSLA": 3.5,
+   "GOOGL": 3.2,
+   "COST": 2.4,
+   "NFLX": 2.1
+  },
+  "expected_jaccard": 0.6666666666666666,
+  "expected_shared_count": 8,
+  "expected_weighted_overlap": 31.5,
+  "tolerance_abs": 1e-12
+ }
+}

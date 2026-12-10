@@ -7,7 +7,10 @@ use std::path::PathBuf;
 use serde_json::json;
 
 use analytics_kit::factor_regression::{regress, RegressionRow};
+use analytics_kit::frontier;
+use analytics_kit::overlap;
 use analytics_kit::rolling;
+use analytics_kit::stylebox;
 
 fn fixture(name: &str) -> serde_json::Value {
     let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -169,4 +172,68 @@ fn probit_matches_python_normal_dist() {
         let a = analytics_kit::probit(p);
         assert!((a - expected).abs() < 1e-7, "probit({p}) = {a} vs {expected}");
     }
+}
+
+#[test]
+fn efficient_frontier_matches_numpy_reference() {
+    let fx = fixture("efficient-frontier.json");
+    let tol = fx["data"]["tolerance_abs"].as_f64().unwrap();
+    let mu: Vec<f64> = fx["data"]["mu"].as_array().unwrap()
+        .iter().map(|v| v.as_f64().unwrap()).collect();
+    let cov: Vec<Vec<f64>> = fx["data"]["cov"].as_array().unwrap()
+        .iter().map(|row| row.as_array().unwrap()
+            .iter().map(|v| v.as_f64().unwrap()).collect()).collect();
+    let targets: Vec<f64> = fx["data"]["targets"].as_array().unwrap()
+        .iter().map(|v| v.as_f64().unwrap()).collect();
+    let expected = fx["data"]["expected_frontier"].as_array().unwrap();
+
+    let frontier_pts = frontier::frontier(&mu, &cov, &targets).expect("frontier");
+    assert_eq!(frontier_pts.len(), expected.len());
+    for (pt, e) in frontier_pts.iter().zip(expected) {
+        let e_var = e["variance"].as_f64().unwrap();
+        let e_w = e["weights"].as_array().unwrap();
+        // the closed form matches the variance to float precision; the
+        // weights match where the frontier is non-degenerate
+        assert!((pt.variance - e_var).abs() < 1e-15, "var {} vs {}", pt.variance, e_var);
+        for (w, ew) in pt.weights.iter().zip(e_w) {
+            let ew = ew.as_f64().unwrap();
+            assert!((w - ew).abs() < 1e-9, "w {} vs {}", w, ew);
+        }
+    }
+
+    let tan = frontier::tangency_portfolio(&mu, &cov, fx["data"]["rf_daily"].as_f64().unwrap())
+        .expect("tangency");
+    let e_tan = &fx["data"]["expected_tangency"];
+    for (a, e) in tan.weights.iter().zip(e_tan["weights"].as_array().unwrap()) {
+        assert!((a - e.as_f64().unwrap()).abs() < 1e-12);
+    }
+    assert!((tan.sharpe_annual - e_tan["sharpe_annual"].as_f64().unwrap()).abs() < 1e-12);
+}
+
+#[test]
+fn style_box_places_terciles() {
+    let fx = fixture("style-box.json");
+    let loadings: Vec<(f64, f64)> = fx["data"]["loadings"].as_array().unwrap()
+        .iter().map(|l| (l["smb_beta"].as_f64().unwrap(), l["hml_beta"].as_f64().unwrap()))
+        .collect();
+    let cells = stylebox::style_cells(&loadings);
+    let expected = fx["data"]["expected_cells"].as_array().unwrap();
+    for (i, e) in expected.iter().enumerate() {
+        assert_eq!(cells[i].0, e["size"].as_u64().unwrap() as usize, "size bucket {i}");
+        assert_eq!(cells[i].1, e["value"].as_u64().unwrap() as usize, "value bucket {i}");
+    }
+}
+
+#[test]
+fn overlap_matches_golden_fixture_spy_qqq() {
+    let fx = fixture("overlap-spy-qqq.json");
+    let to_map = |v: &serde_json::Value| -> std::collections::BTreeMap<String, f64> {
+        v.as_object().unwrap().iter()
+            .map(|(k, val)| (k.clone(), val.as_f64().unwrap()))
+            .collect()
+    };
+    let a = to_map(&fx["data"]["holdings_a"]);
+    let b = to_map(&fx["data"]["holdings_b"]);
+    assert!((overlap::jaccard(&a, &b) - fx["data"]["expected_jaccard"].as_f64().unwrap()).abs() < 1e-12);
+    assert!((overlap::weighted_overlap(&a, &b) - fx["data"]["expected_weighted_overlap"].as_f64().unwrap()).abs() < 1e-12);
 }
