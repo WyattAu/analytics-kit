@@ -69,6 +69,72 @@ pub mod drawdown {
 
 pub mod factor_regression;
 
+
+/// Rolling performance analytics (A-04).
+pub mod rolling {
+    /// Rolling single-factor beta over `window` observations:
+    /// cov(asset, benchmark) / var(benchmark). One output per full
+    /// window (length = n - window + 1).
+    #[must_use]
+    pub fn rolling_beta(asset: &[f64], benchmark: &[f64], window: usize) -> Vec<f64> {
+        rolling_metric(asset, benchmark, window, |act, ben| {
+            let ma = mean(act);
+            let mb = mean(ben);
+            let mut cov = 0.0;
+            let mut var = 0.0;
+            for j in 0..act.len() {
+                cov += (act[j] - ma) * (ben[j] - mb);
+                var += (ben[j] - mb) * (ben[j] - mb);
+            }
+            if var > 0.0 { cov / var } else { 0.0 }
+        })
+    }
+
+    /// Annualised tracking error per window (std of active returns,
+    /// sqrt(252) annualisation).
+    #[must_use]
+    pub fn rolling_tracking_error(asset: &[f64], benchmark: &[f64], window: usize) -> Vec<f64> {
+        rolling_metric(asset, benchmark, window, |act, ben| {
+            let act: Vec<f64> = act.iter().zip(ben).map(|(&a, &b)| a - b).collect();
+            let m = mean(&act);
+            let sd = (act.iter().map(|d| (d - m) * (d - m)).sum::<f64>() / act.len() as f64).sqrt();
+            sd * 252_f64.sqrt()
+        })
+    }
+
+    /// Annualised information ratio per window (mean active / std
+    /// active, sqrt(252) annualisation; 0 when std is 0).
+    #[must_use]
+    pub fn rolling_information_ratio(asset: &[f64], benchmark: &[f64], window: usize) -> Vec<f64> {
+        rolling_metric(asset, benchmark, window, |act, ben| {
+            let act: Vec<f64> = act.iter().zip(ben).map(|(&a, &b)| a - b).collect();
+            let m = mean(&act);
+            let sd = (act.iter().map(|d| (d - m) * (d - m)).sum::<f64>() / act.len() as f64).sqrt();
+            if sd > 0.0 { m * 252_f64.sqrt() / sd } else { 0.0 }
+        })
+    }
+
+    fn mean(v: &[f64]) -> f64 {
+        v.iter().sum::<f64>() / v.len() as f64
+    }
+
+    fn rolling_metric(
+        asset: &[f64],
+        benchmark: &[f64],
+        window: usize,
+        f: impl Fn(&[f64], &[f64]) -> f64,
+    ) -> Vec<f64> {
+        assert_eq!(asset.len(), benchmark.len(), "series must be equal length");
+        let mut out = Vec::new();
+        if asset.len() >= window {
+            for i in 0..=asset.len() - window {
+                out.push(f(&asset[i..i + window], &benchmark[i..i + window]));
+            }
+        }
+        out
+    }
+}
+
 /// Concentration analytics.
 pub mod concentration {
     /// Herfindahl-Hirschman Index over basis-point weights.

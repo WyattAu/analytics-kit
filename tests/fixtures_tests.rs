@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use serde_json::json;
 
 use analytics_kit::factor_regression::{regress, RegressionRow};
+use analytics_kit::rolling;
 
 fn fixture(name: &str) -> serde_json::Value {
     let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -99,4 +100,39 @@ fn factor_regression_matches_python_reference_on_real_data() {
     let r2_ref = reference["r2"].as_f64().unwrap();
     assert!((res.r2 - r2_ref).abs() < tol, "r2: {} vs {}", res.r2, r2_ref);
     assert_eq!(res.n, reference["n"].as_u64().unwrap() as usize);
+}
+
+#[test]
+fn rolling_matches_golden_fixture_spy_qqq() {
+    let fx = fixture("rolling-spy-qqq-60d.json");
+    let tol = fx["data"]["tolerance"].as_f64().unwrap();
+    let spy: Vec<f64> = fx["data"]["returns_spy"].as_array().unwrap()
+        .iter().map(|v| v.as_f64().unwrap()).collect();
+    let qqq: Vec<f64> = fx["data"]["returns_qqq"].as_array().unwrap()
+        .iter().map(|v| v.as_f64().unwrap()).collect();
+    let window = fx["data"]["window"].as_u64().unwrap() as usize;
+
+    let beta = rolling::rolling_beta(&spy, &qqq, window);
+    let expected_beta: Vec<f64> = fx["data"]["expected_beta"].as_array().unwrap()
+        .iter().map(|v| v.as_f64().unwrap()).collect();
+    assert_eq!(beta.len(), expected_beta.len());
+    for (e, a) in expected_beta.iter().zip(&beta) {
+        assert!((e - a).abs() < tol, "beta {e} vs {a}");
+    }
+
+    let te = rolling::rolling_tracking_error(&spy, &qqq, window);
+    let expected_te: Vec<f64> = fx["data"]["expected_te_annual"].as_array().unwrap()
+        .iter().map(|v| v.as_f64().unwrap()).collect();
+    assert_eq!(te.len(), expected_te.len());
+    for (e, a) in expected_te.iter().zip(&te) {
+        assert!((e - a).abs() < tol, "te {e} vs {a}");
+    }
+
+    let ir = rolling::rolling_information_ratio(&spy, &qqq, window);
+    let expected_ir: Vec<f64> = fx["data"]["expected_ir"].as_array().unwrap()
+        .iter().map(|v| v.as_f64().unwrap()).collect();
+    assert_eq!(ir.len(), expected_ir.len());
+    for (e, a) in expected_ir.iter().zip(&ir) {
+        assert!((e - a).abs() < tol, "ir {e} vs {a}");
+    }
 }
