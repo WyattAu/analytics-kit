@@ -92,7 +92,7 @@ pub fn tangency_portfolio(mu: &[f64], cov: &[Vec<f64>], rf: f64) -> Option<Tange
     }
     let w: Vec<f64> = w.iter().map(|&x| x / total).collect();
     let (ret, var) = portfolio_stats(&w, mu, cov);
-    let sd = var.sqrt();
-    let sharpe_annual = if sd > 0.0 { (ret - rf) / sd * 252.0_f64.sqrt() } else { 0.0 };
+    let sd = crate::fm::sqrt(var);
+    let sharpe_annual = if sd > 0.0 { (ret - rf) / sd * crate::fm::sqrt(252.0) } else { 0.0 };
     Some(Tangency { weights: w, expected_return: ret, variance: var, sharpe_annual })
 }

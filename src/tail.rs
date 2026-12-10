@@ -35,7 +35,7 @@ pub fn probit(p: f64) -> f64 {
     }
     let p_low = 0.02425;
     if p < p_low {
-        let q = (-2.0 * p.ln()).sqrt();
+        let q = crate::fm::sqrt(-2.0 * crate::fm::ln(p));
         (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
             / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0)
     } else if p <= 1.0 - p_low {
@@ -44,7 +44,7 @@ pub fn probit(p: f64) -> f64 {
         (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
             / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0)
     } else {
-        let q = (-2.0 * (1.0 - p).ln()).sqrt();
+        let q = crate::fm::sqrt(-2.0 * crate::fm::ln(1.0 - p));
         -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
             / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0)
     }
@@ -68,7 +68,7 @@ pub fn sample_skew_kurtosis(returns: &[f64]) -> (f64, f64) {
     m2 /= n;
     m3 /= n;
     m4 /= n;
-    (m3 / m2.powf(1.5), m4 / (m2 * m2) - 3.0)
+    (m3 / crate::fm::powf(m2, 1.5), m4 / (m2 * m2) - 3.0)
 }
 
 /// One sample moment set plus the derived Cornish-Fisher VaR.
@@ -113,7 +113,7 @@ pub fn cornish_fisher_var(returns: &[f64], confidence: f64) -> VarResult<Cornish
             m2 += d * d;
         }
         let m2 = m2 / n;
-        let sd = m2.sqrt();
+        let sd = crate::fm::sqrt(m2);
         let mut m3 = 0.0;
         let mut m4 = 0.0;
         for &x in returns {
@@ -123,7 +123,7 @@ pub fn cornish_fisher_var(returns: &[f64], confidence: f64) -> VarResult<Cornish
         }
         let m3 = m3 / n;
         let m4 = m4 / n;
-        (sd, m3 / m2.powf(1.5), m4 / (m2 * m2) - 3.0)
+        (sd, m3 / crate::fm::powf(m2, 1.5), m4 / (m2 * m2) - 3.0)
     };
     let z = probit(1.0 - confidence);
     let z_cf = z + (z * z - 1.0) * skew / 6.0

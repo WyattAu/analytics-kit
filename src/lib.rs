@@ -12,6 +12,22 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 extern crate alloc;
 
+// no_std float intrinsics (core has none): std delegates to the
+// native methods, no_std uses libm.
+#[cfg(not(feature = "std"))]
+pub(crate) mod fm {
+    pub fn sqrt(x: f64) -> f64 { libm::sqrt(x) }
+    pub fn ln(x: f64) -> f64 { libm::log(x) }
+    pub fn powf(x: f64, y: f64) -> f64 { libm::pow(x, y) }
+}
+#[cfg(feature = "std")]
+pub(crate) mod fm {
+    pub fn sqrt(x: f64) -> f64 { x.sqrt() }
+    pub fn ln(x: f64) -> f64 { x.ln() }
+    pub fn powf(x: f64, y: f64) -> f64 { x.powf(y) }
+}
+
+
 /// Drawdown analytics.
 pub mod drawdown {
     use alloc::vec::Vec;
@@ -110,8 +126,8 @@ pub mod rolling {
         rolling_metric(asset, benchmark, window, |act, ben| {
             let act: Vec<f64> = act.iter().zip(ben).map(|(&a, &b)| a - b).collect();
             let m = mean(&act);
-            let sd = (act.iter().map(|d| (d - m) * (d - m)).sum::<f64>() / act.len() as f64).sqrt();
-            sd * 252_f64.sqrt()
+            let sd = crate::fm::sqrt(act.iter().map(|d| (d - m) * (d - m)).sum::<f64>() / act.len() as f64);
+            sd * crate::fm::sqrt(252.0)
         })
     }
 
@@ -122,8 +138,8 @@ pub mod rolling {
         rolling_metric(asset, benchmark, window, |act, ben| {
             let act: Vec<f64> = act.iter().zip(ben).map(|(&a, &b)| a - b).collect();
             let m = mean(&act);
-            let sd = (act.iter().map(|d| (d - m) * (d - m)).sum::<f64>() / act.len() as f64).sqrt();
-            if sd > 0.0 { m * 252_f64.sqrt() / sd } else { 0.0 }
+            let sd = crate::fm::sqrt(act.iter().map(|d| (d - m) * (d - m)).sum::<f64>() / act.len() as f64);
+            if sd > 0.0 { m * crate::fm::sqrt(252.0) / sd } else { 0.0 }
         })
     }
 

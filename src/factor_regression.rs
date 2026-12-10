@@ -156,7 +156,7 @@ pub fn regress(rows: &[RegressionRow]) -> Result<OlsResult, RegressionError> {
     let mut tstats = [0.0; 4];
     for i in 0..k {
         beta[i] = beta_vec[i];
-        se[i] = (diags[i] * s2).sqrt();
+        se[i] = crate::fm::sqrt(diags[i] * s2);
         tstats[i] = if se[i] > 0.0 { beta[i] / se[i] } else { 0.0 };
     }
     let r2 = if tss > 0.0 { 1.0 - rss / tss } else { 1.0 };

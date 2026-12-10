@@ -17,6 +17,7 @@ json = ["std", "dep:serde", "dep:serde_json"]
 
 [dependencies]
 thiserror = { version = "2", default-features = false }
+libm = "0.2"
 serde = { version = "1", default-features = false, features = ["derive", "alloc"], optional = true }
 serde_json = { version = "1", features = ["std"], optional = true }
 
