@@ -84,6 +84,7 @@ pub use tail::{omega_ratio, omega_surface, probit};
 
 /// Rolling performance analytics (A-04).
 pub mod rolling {
+    use alloc::vec::Vec;
     /// Rolling single-factor beta over `window` observations:
     /// cov(asset, benchmark) / var(benchmark). One output per full
     /// window (length = n - window + 1).
