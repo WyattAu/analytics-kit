@@ -67,6 +67,8 @@ pub mod drawdown {
     }
 }
 
+pub mod factor_regression;
+
 /// Concentration analytics.
 pub mod concentration {
     /// Herfindahl-Hirschman Index over basis-point weights.

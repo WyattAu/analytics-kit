@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use serde_json::json;
 
+use analytics_kit::factor_regression::{regress, RegressionRow};
 
 fn fixture(name: &str) -> serde_json::Value {
     let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -14,6 +15,16 @@ fn fixture(name: &str) -> serde_json::Value {
     serde_json::from_str(&std::fs::read_to_string(p).expect("fixture")).expect("fixture json")
 }
 
+fn rows_from(fx: &serde_json::Value) -> Vec<RegressionRow> {
+    fx["data"]["rows"].as_array().unwrap()
+        .iter().map(|r| RegressionRow {
+            date: r["date"].as_i64().unwrap(),
+            y: r["y"].as_f64().unwrap(),
+            mkt: r["mkt"].as_f64().unwrap(),
+            smb: r["smb"].as_f64().unwrap(),
+            hml: r["hml"].as_f64().unwrap(),
+        }).collect()
+}
 
 #[test]
 fn drawdown_matches_golden_fixture() {
@@ -23,7 +34,7 @@ fn drawdown_matches_golden_fixture() {
         .iter().map(|v| v.as_f64().unwrap()).collect();
     let dd = analytics_kit::drawdown::analyze(&prices);
     let expected_max: f64 = fx["data"]["expected_max_drawdown"].as_f64().unwrap();
-    assert!((dd.max_drawdown - expected_max).abs() < 1e-12); // exact: -0.5
+    assert!((dd.max_drawdown - expected_max).abs() < 1e-12);
     let expected_underwater: Vec<f64> = fx["data"]["expected_underwater"]
         .as_array().unwrap()
         .iter().map(|v| v.as_f64().unwrap()).collect();
@@ -48,12 +59,6 @@ fn hhi_matches_golden_fixtures() {
 
 #[test]
 fn hhi_rejects_wrong_sum() {
-    assert_eq!(
-        analytics_kit::concentration::hhi(&[5000, 3000, 1000])
-            .unwrap_err(),
-        analytics_kit::concentration::hhi(&[5000, 3000, 1000]).unwrap_err()
-    );
-    // direct: weights summing to 9000 must error
     let err = analytics_kit::concentration::hhi(&[5000, 3000, 1000]);
     assert!(err.is_err());
 }
@@ -63,4 +68,35 @@ fn fixture_envelope_shape() {
     let fx = fixture("drawdown-basic.json");
     assert_eq!(fx["fmt"], json!("estate.data"));
     assert_eq!(fx["kind"], json!("quant.fixture.v1"));
+}
+
+#[test]
+fn factor_regression_recovers_synthetic_exactly() {
+    let fx = fixture("factor-regression-synthetic.json");
+    let rows = rows_from(&fx);
+    let res = regress(&rows).expect("ols");
+    let tol = fx["data"]["tolerance"].as_f64().unwrap();
+    let expected = &fx["data"]["expected"];
+    for (i, key) in ["alpha", "beta_mkt", "beta_smb", "beta_hml"].iter().enumerate() {
+        let e = expected.get(*key).and_then(|v| v.as_f64()).unwrap();
+        assert!((res.beta[i] - e).abs() < tol, "{}: {} vs {}", key, res.beta[i], e);
+    }
+    assert!((res.r2 - 1.0).abs() < 1e-12, "noise-free fit must be exact");
+}
+
+#[test]
+fn factor_regression_matches_python_reference_on_real_data() {
+    let fx = fixture("factor-regression-spy-real.json");
+    let rows = rows_from(&fx);
+    let res = regress(&rows).expect("ols");
+    let tol = fx["data"]["tolerance"].as_f64().unwrap();
+    let reference = &fx["data"]["reference"];
+    let betas = reference["beta"].as_array().unwrap();
+    for (j, e) in betas.iter().enumerate() {
+        let e = e.as_f64().unwrap();
+        assert!((res.beta[j] - e).abs() < tol, "beta[{}]: {} vs {}", j, res.beta[j], e);
+    }
+    let r2_ref = reference["r2"].as_f64().unwrap();
+    assert!((res.r2 - r2_ref).abs() < tol, "r2: {} vs {}", res.r2, r2_ref);
+    assert_eq!(res.n, reference["n"].as_u64().unwrap() as usize);
 }
