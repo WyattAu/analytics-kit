@@ -6,10 +6,19 @@ version = 4
 name = "analytics-kit"
 version = "0.1.0"
 dependencies = [
+ "conformance-kit",
  "libm",
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "conformance-kit"
+version = "0.1.0"
+source = "git+https://github.com/WyattAu/conformance-kit#b27b3beaac1111c989281cc558b6367bdd513e95"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]

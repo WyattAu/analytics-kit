@@ -23,6 +23,7 @@ serde_json = { version = "1", features = ["std"], optional = true }
 
 [dev-dependencies]
 serde_json = "1"
+conformance-kit = { git = "https://github.com/WyattAu/conformance-kit", features = ["json"] }
 
 [package.metadata.docs.rs]
 all-features = true
