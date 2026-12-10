@@ -68,6 +68,11 @@ pub mod drawdown {
 }
 
 pub mod factor_regression;
+pub mod tail;
+
+// omega analytics live in the tail module (threshold-based); re-exported
+// at the crate root for the documented paths.
+pub use tail::{omega_ratio, omega_surface, probit};
 
 
 /// Rolling performance analytics (A-04).

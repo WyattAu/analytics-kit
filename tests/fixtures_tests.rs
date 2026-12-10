@@ -136,3 +136,37 @@ fn rolling_matches_golden_fixture_spy_qqq() {
         assert!((e - a).abs() < tol, "ir {e} vs {a}");
     }
 }
+
+#[test]
+fn omega_surface_matches_golden_fixture_spy() {
+    let fx = fixture("omega-surface.json");
+    let tol = fx["data"]["tolerance_abs"].as_f64().unwrap();
+    let spy: Vec<f64> = fx["data"]["returns_spy"].as_array().unwrap()
+        .iter().map(|v| v.as_f64().unwrap()).collect();
+    let thresholds: Vec<f64> = fx["data"]["thresholds"].as_array().unwrap()
+        .iter().map(|v| v.as_f64().unwrap()).collect();
+    let expected: Vec<f64> = fx["data"]["expected_omega"].as_array().unwrap()
+        .iter().map(|v| v.as_f64().unwrap()).collect();
+    let surface = analytics_kit::omega_surface(&spy, &thresholds);
+    assert_eq!(surface.len(), expected.len());
+    for (e, a) in expected.iter().zip(&surface) {
+        // inf endpoints excluded from the fixture by construction
+        assert!((e - a).abs() < tol.max(e.abs() * 1e-9), "{e} vs {a}");
+    }
+}
+
+#[test]
+fn probit_matches_python_normal_dist() {
+    // spot-check the Acklam probit against python statistics.NormalDist
+    let cases = [
+        (0.05, -1.6448536269514722),
+        (0.025, -1.959963984540054),
+        (0.5, 0.0),
+        (0.95, 1.6448536269514722),
+        (0.99, 2.3263478740408408),
+    ];
+    for (p, expected) in cases {
+        let a = analytics_kit::probit(p);
+        assert!((a - expected).abs() < 1e-7, "probit({p}) = {a} vs {expected}");
+    }
+}
