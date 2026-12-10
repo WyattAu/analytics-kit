@@ -1,0 +1,33 @@
+{
+ "fmt": "estate.data",
+ "ver": 1,
+ "kind": "quant.fixture.v1",
+ "updatedAt": "2026-12-10T00:00:00Z",
+ "data": {
+  "name": "brinson-two-sector",
+  "portfolio_weights": [
+   0.6,
+   0.4
+  ],
+  "benchmark_weights": [
+   0.4,
+   0.6
+  ],
+  "portfolio_returns": [
+   0.1,
+   0.05
+  ],
+  "benchmark_returns": [
+   0.08,
+   0.04
+  ],
+  "expected": {
+   "allocation": 0.007999999999999998,
+   "selection": 0.014000000000000002,
+   "interaction": 0.002,
+   "total_active": 0.024,
+   "portfolio_return": 0.08,
+   "benchmark_return": 0.056
+  }
+ }
+}

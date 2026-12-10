@@ -1,0 +1,54 @@
+{
+ "fmt": "estate.data",
+ "ver": 1,
+ "kind": "quant.fixture.v1",
+ "updatedAt": "2026-12-10T00:00:00Z",
+ "data": {
+  "name": "stress-2022-window",
+  "assets": [
+   "SPY",
+   "QQQ",
+   "AGG"
+  ],
+  "cases": [
+   {
+    "name": "equal-thirds-2022",
+    "weights": [
+     0.3333333333333333,
+     0.3333333333333333,
+     0.3333333333333333
+    ],
+    "shocks": [
+     -0.22947193911001007,
+     -0.32431820234173414,
+     -0.16567322244756322
+    ],
+    "expected_portfolio_shock": -0.23982112129976912,
+    "expected_contributions": [
+     -0.07649064637000336,
+     -0.10810606744724471,
+     -0.05522440748252107
+    ]
+   },
+   {
+    "name": "simple-hand-case",
+    "weights": [
+     0.5,
+     0.3,
+     0.2
+    ],
+    "shocks": [
+     -0.3,
+     -0.1,
+     0.02
+    ],
+    "expected_portfolio_shock": -0.176,
+    "expected_contributions": [
+     -0.15,
+     -0.03,
+     0.004
+    ]
+   }
+  ]
+ }
+}

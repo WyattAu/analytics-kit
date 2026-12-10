@@ -70,7 +70,10 @@ pub mod drawdown {
 pub mod factor_regression;
 pub mod frontier;
 pub mod linalg;
+pub mod attribution;
+pub mod momentum;
 pub mod overlap;
+pub mod stress;
 pub mod stylebox;
 pub mod tail;
 
