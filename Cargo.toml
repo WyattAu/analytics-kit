@@ -1,6 +1,6 @@
 [package]
 name = "analytics-kit"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.85"
 description = "Portfolio analytics: drawdown (max-DD, underwater, recovery), HHI concentration, and the growing quant math core — golden-fixture validated, no_std core"
