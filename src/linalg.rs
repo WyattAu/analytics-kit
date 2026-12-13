@@ -11,7 +11,7 @@ use alloc::vec::Vec;
 ///
 /// # Errors
 /// None — singularity is returned as `None`, not an error variant.
-pub fn solve(a: &mut Vec<Vec<f64>>, b: &mut Vec<f64>) -> Option<Vec<f64>> {
+pub fn solve(a: &mut [Vec<f64>], b: &mut [f64]) -> Option<Vec<f64>> {
     let k = b.len();
     for row in a.iter_mut() {
         if row.len() != k {
@@ -38,7 +38,7 @@ pub fn solve(a: &mut Vec<Vec<f64>>, b: &mut Vec<f64>) -> Option<Vec<f64>> {
             }
         }
     }
-    Some(b.clone())
+    Some(b.to_vec())
 }
 
 /// Matrix inverse via Gauss-Jordan. Returns None if singular.
@@ -61,8 +61,8 @@ pub fn invert(m: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
         }
         a.swap(col, piv);
         let pv = a[col][col];
-        for c in col..2 * k {
-            a[col][c] /= pv; // normalize the pivot row (was missing — the inverse was scaled garbage)
+        for cell in &mut a[col][col..2 * k] {
+            *cell /= pv; // normalize the pivot row (was missing — the inverse was scaled garbage)
         }
         for r in 0..k {
             if r != col && a[r][col] != 0.0 {
@@ -99,7 +99,6 @@ pub fn matmul(a: &[Vec<f64>], b: &[Vec<f64>]) -> Vec<Vec<f64>> {
 /// Dot product of a vector with a matrix's columns (`w' Σ w` helpers).
 #[must_use]
 pub fn dot_mat(v: &[f64], m: &[Vec<f64>]) -> Vec<f64> {
-    let n = v.len();
     let cols = m.first().map_or(0, Vec::len);
     let mut out = vec![0.0; cols];
     for (i, &vi) in v.iter().enumerate() {

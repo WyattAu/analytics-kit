@@ -249,7 +249,6 @@ fn probit_matches_python_normal_dist() {
 #[test]
 fn efficient_frontier_matches_numpy_reference() {
     let fx = fixture("efficient-frontier.json");
-    let tol = fx["data"]["tolerance_abs"].as_f64().unwrap();
     let mu: Vec<f64> = fx["data"]["mu"]
         .as_array()
         .unwrap()

@@ -45,7 +45,6 @@ pub fn portfolio_stats(weights: &[f64], mu: &[f64], cov: &[Vec<f64>]) -> (f64, f
 #[must_use]
 pub fn frontier_weights(mu: &[f64], cov: &[Vec<f64>], target: f64) -> Option<Vec<f64>> {
     let inv = linalg::invert(cov)?;
-    let n = mu.len() as f64;
     let ones = vec![1.0; mu.len()];
     let inv_ones = linalg::dot_mat(&ones, &inv);
     let inv_mu = linalg::dot_mat(mu, &inv);
@@ -68,20 +67,18 @@ pub fn frontier_weights(mu: &[f64], cov: &[Vec<f64>], target: f64) -> Option<Vec
 /// The frontier sampled over `targets`.
 #[must_use]
 pub fn frontier(mu: &[f64], cov: &[Vec<f64>], targets: &[f64]) -> Option<Vec<FrontierPoint>> {
-    Some(
-        targets
-            .iter()
-            .map(|&t| {
-                let w = frontier_weights(mu, cov, t)?;
-                let (ret, var) = portfolio_stats(&w, mu, cov);
-                Some(FrontierPoint {
-                    target: ret,
-                    variance: var,
-                    weights: w,
-                })
+    targets
+        .iter()
+        .map(|&t| {
+            let w = frontier_weights(mu, cov, t)?;
+            let (ret, var) = portfolio_stats(&w, mu, cov);
+            Some(FrontierPoint {
+                target: ret,
+                variance: var,
+                weights: w,
             })
-            .collect::<Option<Vec<_>>>()?,
-    )
+        })
+        .collect::<Option<Vec<_>>>()
 }
 
 /// Tangency portfolio (max Sharpe): `Σ⁻¹(μ − rf)`, normalised to sum

@@ -20,7 +20,7 @@ pub fn probit(p: f64) -> f64 {
         -3.969683028665376e+01,
         2.209460984852098e+02,
         -2.759285104469687e+02,
-        1.383577518672690e+02,
+        1.383_577_518_672_69e2,
         -3.066479806614716e+01,
         2.506628277459239e+00,
     ];
@@ -118,7 +118,6 @@ pub enum VarError {
 pub type VarResult<T> = core::result::Result<T, VarError>;
 
 /// Cornish-Fisher adjusted VaR over a return series.
-#[must_use]
 pub fn cornish_fisher_var(returns: &[f64], confidence: f64) -> VarResult<CornishFisherVar> {
     if returns.is_empty() {
         return Err(VarError::Empty);

@@ -7,8 +7,6 @@
 //! - The three effects sum to `Rp_total − Rb_total` (verified in the
 //!   fixture).
 
-use alloc::vec::Vec;
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct Brinson {
     pub allocation: f64,

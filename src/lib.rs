@@ -72,7 +72,6 @@ pub mod drawdown {
     #[must_use]
     pub fn analyze(prices: &[f64]) -> Drawdown {
         let mut peak = prices.first().copied().unwrap_or(0.0);
-        let mut peak_at_trough_idx = 0usize;
         let mut underwater = Vec::with_capacity(prices.len());
         let mut max_drawdown = 0.0f64;
         let mut trough_index = 0usize;
@@ -80,14 +79,12 @@ pub mod drawdown {
         for (i, &p) in prices.iter().enumerate() {
             if p > peak {
                 peak = p;
-                peak_at_trough_idx = i;
             }
             let fraction = if peak > 0.0 { (p - peak) / peak } else { 0.0 };
             if fraction < max_drawdown {
                 max_drawdown = fraction;
                 trough_index = i;
                 peak_at_trough = peak;
-                peak_at_trough_idx = peak_at_trough_idx;
             }
             underwater.push(UnderwaterPoint { index: i, fraction });
         }
@@ -97,8 +94,8 @@ pub mod drawdown {
         // the max trough is not a recovery of it).
         let mut recovery_index = None;
         if max_drawdown < 0.0 {
-            for i in trough_index + 1..prices.len() {
-                if prices[i] >= peak_at_trough {
+            for (i, &p) in prices.iter().enumerate().skip(trough_index + 1) {
+                if p >= peak_at_trough {
                     recovery_index = Some(i);
                     break;
                 }
