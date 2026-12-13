@@ -20,28 +20,38 @@ fn fixture(name: &str) -> serde_json::Value {
 }
 
 fn rows_from(fx: &serde_json::Value) -> Vec<RegressionRow> {
-    fx["data"]["rows"].as_array().unwrap()
-        .iter().map(|r| RegressionRow {
+    fx["data"]["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| RegressionRow {
             date: r["date"].as_i64().unwrap(),
             y: r["y"].as_f64().unwrap(),
             mkt: r["mkt"].as_f64().unwrap(),
             smb: r["smb"].as_f64().unwrap(),
             hml: r["hml"].as_f64().unwrap(),
-        }).collect()
+        })
+        .collect()
 }
 
 #[test]
 fn drawdown_matches_golden_fixture() {
     let fx = fixture("drawdown-basic.json");
     let prices: Vec<f64> = fx["data"]["input_prices"]
-        .as_array().unwrap()
-        .iter().map(|v| v.as_f64().unwrap()).collect();
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
     let dd = analytics_kit::drawdown::analyze(&prices);
     let expected_max: f64 = fx["data"]["expected_max_drawdown"].as_f64().unwrap();
     assert!((dd.max_drawdown - expected_max).abs() < 1e-12);
     let expected_underwater: Vec<f64> = fx["data"]["expected_underwater"]
-        .as_array().unwrap()
-        .iter().map(|v| v.as_f64().unwrap()).collect();
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
     assert_eq!(expected_underwater.len(), dd.underwater.len());
     for (e, a) in expected_underwater.iter().zip(&dd.underwater) {
         assert!((e - a.fraction).abs() < 1e-9, "{} vs {}", e, a.fraction);
@@ -54,10 +64,17 @@ fn drawdown_matches_golden_fixture() {
 fn hhi_matches_golden_fixtures() {
     let fx = fixture("hhi-basic.json");
     for case in fx["data"]["cases"].as_array().unwrap() {
-        let weights: Vec<i64> = case["weights_bp"].as_array().unwrap()
-            .iter().map(|v| v.as_i64().unwrap()).collect();
+        let weights: Vec<i64> = case["weights_bp"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_i64().unwrap())
+            .collect();
         let expected = case["expected_hhi"].as_i64().unwrap();
-        assert_eq!(analytics_kit::concentration::hhi(&weights).expect("hhi"), expected);
+        assert_eq!(
+            analytics_kit::concentration::hhi(&weights).expect("hhi"),
+            expected
+        );
     }
 }
 
@@ -81,9 +98,18 @@ fn factor_regression_recovers_synthetic_exactly() {
     let res = regress(&rows).expect("ols");
     let tol = fx["data"]["tolerance"].as_f64().unwrap();
     let expected = &fx["data"]["expected"];
-    for (i, key) in ["alpha", "beta_mkt", "beta_smb", "beta_hml"].iter().enumerate() {
+    for (i, key) in ["alpha", "beta_mkt", "beta_smb", "beta_hml"]
+        .iter()
+        .enumerate()
+    {
         let e = expected.get(*key).and_then(|v| v.as_f64()).unwrap();
-        assert!((res.beta[i] - e).abs() < tol, "{}: {} vs {}", key, res.beta[i], e);
+        assert!(
+            (res.beta[i] - e).abs() < tol,
+            "{}: {} vs {}",
+            key,
+            res.beta[i],
+            e
+        );
     }
     assert!((res.r2 - 1.0).abs() < 1e-12, "noise-free fit must be exact");
 }
@@ -98,10 +124,21 @@ fn factor_regression_matches_python_reference_on_real_data() {
     let betas = reference["beta"].as_array().unwrap();
     for (j, e) in betas.iter().enumerate() {
         let e = e.as_f64().unwrap();
-        assert!((res.beta[j] - e).abs() < tol, "beta[{}]: {} vs {}", j, res.beta[j], e);
+        assert!(
+            (res.beta[j] - e).abs() < tol,
+            "beta[{}]: {} vs {}",
+            j,
+            res.beta[j],
+            e
+        );
     }
     let r2_ref = reference["r2"].as_f64().unwrap();
-    assert!((res.r2 - r2_ref).abs() < tol, "r2: {} vs {}", res.r2, r2_ref);
+    assert!(
+        (res.r2 - r2_ref).abs() < tol,
+        "r2: {} vs {}",
+        res.r2,
+        r2_ref
+    );
     assert_eq!(res.n, reference["n"].as_u64().unwrap() as usize);
 }
 
@@ -109,31 +146,51 @@ fn factor_regression_matches_python_reference_on_real_data() {
 fn rolling_matches_golden_fixture_spy_qqq() {
     let fx = fixture("rolling-spy-qqq-60d.json");
     let tol = fx["data"]["tolerance"].as_f64().unwrap();
-    let spy: Vec<f64> = fx["data"]["returns_spy"].as_array().unwrap()
-        .iter().map(|v| v.as_f64().unwrap()).collect();
-    let qqq: Vec<f64> = fx["data"]["returns_qqq"].as_array().unwrap()
-        .iter().map(|v| v.as_f64().unwrap()).collect();
+    let spy: Vec<f64> = fx["data"]["returns_spy"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
+    let qqq: Vec<f64> = fx["data"]["returns_qqq"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
     let window = fx["data"]["window"].as_u64().unwrap() as usize;
 
     let beta = rolling::rolling_beta(&spy, &qqq, window);
-    let expected_beta: Vec<f64> = fx["data"]["expected_beta"].as_array().unwrap()
-        .iter().map(|v| v.as_f64().unwrap()).collect();
+    let expected_beta: Vec<f64> = fx["data"]["expected_beta"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
     assert_eq!(beta.len(), expected_beta.len());
     for (e, a) in expected_beta.iter().zip(&beta) {
         assert!((e - a).abs() < tol, "beta {e} vs {a}");
     }
 
     let te = rolling::rolling_tracking_error(&spy, &qqq, window);
-    let expected_te: Vec<f64> = fx["data"]["expected_te_annual"].as_array().unwrap()
-        .iter().map(|v| v.as_f64().unwrap()).collect();
+    let expected_te: Vec<f64> = fx["data"]["expected_te_annual"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
     assert_eq!(te.len(), expected_te.len());
     for (e, a) in expected_te.iter().zip(&te) {
         assert!((e - a).abs() < tol, "te {e} vs {a}");
     }
 
     let ir = rolling::rolling_information_ratio(&spy, &qqq, window);
-    let expected_ir: Vec<f64> = fx["data"]["expected_ir"].as_array().unwrap()
-        .iter().map(|v| v.as_f64().unwrap()).collect();
+    let expected_ir: Vec<f64> = fx["data"]["expected_ir"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
     assert_eq!(ir.len(), expected_ir.len());
     for (e, a) in expected_ir.iter().zip(&ir) {
         assert!((e - a).abs() < tol, "ir {e} vs {a}");
@@ -144,12 +201,24 @@ fn rolling_matches_golden_fixture_spy_qqq() {
 fn omega_surface_matches_golden_fixture_spy() {
     let fx = fixture("omega-surface.json");
     let tol = fx["data"]["tolerance_abs"].as_f64().unwrap();
-    let spy: Vec<f64> = fx["data"]["returns_spy"].as_array().unwrap()
-        .iter().map(|v| v.as_f64().unwrap()).collect();
-    let thresholds: Vec<f64> = fx["data"]["thresholds"].as_array().unwrap()
-        .iter().map(|v| v.as_f64().unwrap()).collect();
-    let expected: Vec<f64> = fx["data"]["expected_omega"].as_array().unwrap()
-        .iter().map(|v| v.as_f64().unwrap()).collect();
+    let spy: Vec<f64> = fx["data"]["returns_spy"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
+    let thresholds: Vec<f64> = fx["data"]["thresholds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
+    let expected: Vec<f64> = fx["data"]["expected_omega"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
     let surface = analytics_kit::omega_surface(&spy, &thresholds);
     assert_eq!(surface.len(), expected.len());
     for (e, a) in expected.iter().zip(&surface) {
@@ -170,7 +239,10 @@ fn probit_matches_python_normal_dist() {
     ];
     for (p, expected) in cases {
         let a = analytics_kit::probit(p);
-        assert!((a - expected).abs() < 1e-7, "probit({p}) = {a} vs {expected}");
+        assert!(
+            (a - expected).abs() < 1e-7,
+            "probit({p}) = {a} vs {expected}"
+        );
     }
 }
 
@@ -178,13 +250,30 @@ fn probit_matches_python_normal_dist() {
 fn efficient_frontier_matches_numpy_reference() {
     let fx = fixture("efficient-frontier.json");
     let tol = fx["data"]["tolerance_abs"].as_f64().unwrap();
-    let mu: Vec<f64> = fx["data"]["mu"].as_array().unwrap()
-        .iter().map(|v| v.as_f64().unwrap()).collect();
-    let cov: Vec<Vec<f64>> = fx["data"]["cov"].as_array().unwrap()
-        .iter().map(|row| row.as_array().unwrap()
-            .iter().map(|v| v.as_f64().unwrap()).collect()).collect();
-    let targets: Vec<f64> = fx["data"]["targets"].as_array().unwrap()
-        .iter().map(|v| v.as_f64().unwrap()).collect();
+    let mu: Vec<f64> = fx["data"]["mu"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
+    let cov: Vec<Vec<f64>> = fx["data"]["cov"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| {
+            row.as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_f64().unwrap())
+                .collect()
+        })
+        .collect();
+    let targets: Vec<f64> = fx["data"]["targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
     let expected = fx["data"]["expected_frontier"].as_array().unwrap();
 
     let frontier_pts = frontier::frontier(&mu, &cov, &targets).expect("frontier");
@@ -194,7 +283,12 @@ fn efficient_frontier_matches_numpy_reference() {
         let e_w = e["weights"].as_array().unwrap();
         // the closed form matches the variance to float precision; the
         // weights match where the frontier is non-degenerate
-        assert!((pt.variance - e_var).abs() < 1e-15, "var {} vs {}", pt.variance, e_var);
+        assert!(
+            (pt.variance - e_var).abs() < 1e-15,
+            "var {} vs {}",
+            pt.variance,
+            e_var
+        );
         for (w, ew) in pt.weights.iter().zip(e_w) {
             let ew = ew.as_f64().unwrap();
             assert!((w - ew).abs() < 1e-9, "w {} vs {}", w, ew);
@@ -213,14 +307,30 @@ fn efficient_frontier_matches_numpy_reference() {
 #[test]
 fn style_box_places_terciles() {
     let fx = fixture("style-box.json");
-    let loadings: Vec<(f64, f64)> = fx["data"]["loadings"].as_array().unwrap()
-        .iter().map(|l| (l["smb_beta"].as_f64().unwrap(), l["hml_beta"].as_f64().unwrap()))
+    let loadings: Vec<(f64, f64)> = fx["data"]["loadings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| {
+            (
+                l["smb_beta"].as_f64().unwrap(),
+                l["hml_beta"].as_f64().unwrap(),
+            )
+        })
         .collect();
     let cells = stylebox::style_cells(&loadings);
     let expected = fx["data"]["expected_cells"].as_array().unwrap();
     for (i, e) in expected.iter().enumerate() {
-        assert_eq!(cells[i].0, e["size"].as_u64().unwrap() as usize, "size bucket {i}");
-        assert_eq!(cells[i].1, e["value"].as_u64().unwrap() as usize, "value bucket {i}");
+        assert_eq!(
+            cells[i].0,
+            e["size"].as_u64().unwrap() as usize,
+            "size bucket {i}"
+        );
+        assert_eq!(
+            cells[i].1,
+            e["value"].as_u64().unwrap() as usize,
+            "value bucket {i}"
+        );
     }
 }
 
@@ -228,12 +338,21 @@ fn style_box_places_terciles() {
 fn overlap_matches_golden_fixture_spy_qqq() {
     let fx = fixture("overlap-spy-qqq.json");
     let to_map = |v: &serde_json::Value| -> std::collections::BTreeMap<String, f64> {
-        v.as_object().unwrap().iter()
+        v.as_object()
+            .unwrap()
+            .iter()
             .map(|(k, val)| (k.clone(), val.as_f64().unwrap()))
             .collect()
     };
     let a = to_map(&fx["data"]["holdings_a"]);
     let b = to_map(&fx["data"]["holdings_b"]);
-    assert!((overlap::jaccard(&a, &b) - fx["data"]["expected_jaccard"].as_f64().unwrap()).abs() < 1e-12);
-    assert!((overlap::weighted_overlap(&a, &b) - fx["data"]["expected_weighted_overlap"].as_f64().unwrap()).abs() < 1e-12);
+    assert!(
+        (overlap::jaccard(&a, &b) - fx["data"]["expected_jaccard"].as_f64().unwrap()).abs() < 1e-12
+    );
+    assert!(
+        (overlap::weighted_overlap(&a, &b)
+            - fx["data"]["expected_weighted_overlap"].as_f64().unwrap())
+        .abs()
+            < 1e-12
+    );
 }

@@ -22,8 +22,20 @@ pub fn style_cells(loadings: &[(f64, f64)]) -> Vec<(usize, usize)> {
     loadings
         .iter()
         .map(|&(s, h)| {
-            let size = if s <= smb_lo { 0 } else if s >= smb_hi { 2 } else { 1 };
-            let value = if h <= hml_lo { 0 } else if h >= hml_hi { 2 } else { 1 };
+            let size = if s <= smb_lo {
+                0
+            } else if s >= smb_hi {
+                2
+            } else {
+                1
+            };
+            let value = if h <= hml_lo {
+                0
+            } else if h >= hml_hi {
+                2
+            } else {
+                1
+            };
             (size, value)
         })
         .collect()

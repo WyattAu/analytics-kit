@@ -145,8 +145,10 @@ pub fn regress(rows: &[RegressionRow]) -> Result<OlsResult, RegressionError> {
     for r in rows {
         let x = [1.0, r.mkt, r.smb, r.hml];
         let yhat: f64 = beta_vec.iter().zip(x).map(|(b, xi)| b * xi).sum();
-        let dy = r.y - y_mean; tss += dy * dy;
-        let ry = r.y - yhat; rss += ry * ry;
+        let dy = r.y - y_mean;
+        tss += dy * dy;
+        let ry = r.y - yhat;
+        rss += ry * ry;
     }
     let dof = n - k;
     let s2 = if dof > 0 { rss / dof as f64 } else { 0.0 };
@@ -160,5 +162,11 @@ pub fn regress(rows: &[RegressionRow]) -> Result<OlsResult, RegressionError> {
         tstats[i] = if se[i] > 0.0 { beta[i] / se[i] } else { 0.0 };
     }
     let r2 = if tss > 0.0 { 1.0 - rss / tss } else { 1.0 };
-    Ok(OlsResult { beta, se, tstats, r2, n })
+    Ok(OlsResult {
+        beta,
+        se,
+        tstats,
+        r2,
+        n,
+    })
 }

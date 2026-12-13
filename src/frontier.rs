@@ -74,7 +74,11 @@ pub fn frontier(mu: &[f64], cov: &[Vec<f64>], targets: &[f64]) -> Option<Vec<Fro
             .map(|&t| {
                 let w = frontier_weights(mu, cov, t)?;
                 let (ret, var) = portfolio_stats(&w, mu, cov);
-                Some(FrontierPoint { target: ret, variance: var, weights: w })
+                Some(FrontierPoint {
+                    target: ret,
+                    variance: var,
+                    weights: w,
+                })
             })
             .collect::<Option<Vec<_>>>()?,
     )
@@ -93,6 +97,15 @@ pub fn tangency_portfolio(mu: &[f64], cov: &[Vec<f64>], rf: f64) -> Option<Tange
     let w: Vec<f64> = w.iter().map(|&x| x / total).collect();
     let (ret, var) = portfolio_stats(&w, mu, cov);
     let sd = crate::fm::sqrt(var);
-    let sharpe_annual = if sd > 0.0 { (ret - rf) / sd * crate::fm::sqrt(252.0) } else { 0.0 };
-    Some(Tangency { weights: w, expected_return: ret, variance: var, sharpe_annual })
+    let sharpe_annual = if sd > 0.0 {
+        (ret - rf) / sd * crate::fm::sqrt(252.0)
+    } else {
+        0.0
+    };
+    Some(Tangency {
+        weights: w,
+        expected_return: ret,
+        variance: var,
+        sharpe_annual,
+    })
 }

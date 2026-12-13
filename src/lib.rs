@@ -16,17 +16,28 @@ extern crate alloc;
 // native methods, no_std uses libm.
 #[cfg(not(feature = "std"))]
 pub(crate) mod fm {
-    pub fn sqrt(x: f64) -> f64 { libm::sqrt(x) }
-    pub fn ln(x: f64) -> f64 { libm::log(x) }
-    pub fn powf(x: f64, y: f64) -> f64 { libm::pow(x, y) }
+    pub fn sqrt(x: f64) -> f64 {
+        libm::sqrt(x)
+    }
+    pub fn ln(x: f64) -> f64 {
+        libm::log(x)
+    }
+    pub fn powf(x: f64, y: f64) -> f64 {
+        libm::pow(x, y)
+    }
 }
 #[cfg(feature = "std")]
 pub(crate) mod fm {
-    pub fn sqrt(x: f64) -> f64 { x.sqrt() }
-    pub fn ln(x: f64) -> f64 { x.ln() }
-    pub fn powf(x: f64, y: f64) -> f64 { x.powf(y) }
+    pub fn sqrt(x: f64) -> f64 {
+        x.sqrt()
+    }
+    pub fn ln(x: f64) -> f64 {
+        x.ln()
+    }
+    pub fn powf(x: f64, y: f64) -> f64 {
+        x.powf(y)
+    }
 }
-
 
 /// Drawdown analytics.
 pub mod drawdown {
@@ -93,14 +104,19 @@ pub mod drawdown {
                 }
             }
         }
-        Drawdown { max_drawdown, trough_index, recovery_index, underwater }
+        Drawdown {
+            max_drawdown,
+            trough_index,
+            recovery_index,
+            underwater,
+        }
     }
 }
 
+pub mod attribution;
 pub mod factor_regression;
 pub mod frontier;
 pub mod linalg;
-pub mod attribution;
 pub mod momentum;
 pub mod overlap;
 pub mod stress;
@@ -110,7 +126,6 @@ pub mod tail;
 // omega analytics live in the tail module (threshold-based); re-exported
 // at the crate root for the documented paths.
 pub use tail::{omega_ratio, omega_surface, probit};
-
 
 /// Rolling performance analytics (A-04).
 pub mod rolling {
@@ -129,7 +144,11 @@ pub mod rolling {
                 cov += (act[j] - ma) * (ben[j] - mb);
                 var += (ben[j] - mb) * (ben[j] - mb);
             }
-            if var > 0.0 { cov / var } else { 0.0 }
+            if var > 0.0 {
+                cov / var
+            } else {
+                0.0
+            }
         })
     }
 
@@ -140,7 +159,9 @@ pub mod rolling {
         rolling_metric(asset, benchmark, window, |act, ben| {
             let act: Vec<f64> = act.iter().zip(ben).map(|(&a, &b)| a - b).collect();
             let m = mean(&act);
-            let sd = crate::fm::sqrt(act.iter().map(|d| (d - m) * (d - m)).sum::<f64>() / act.len() as f64);
+            let sd = crate::fm::sqrt(
+                act.iter().map(|d| (d - m) * (d - m)).sum::<f64>() / act.len() as f64,
+            );
             sd * crate::fm::sqrt(252.0)
         })
     }
@@ -152,8 +173,14 @@ pub mod rolling {
         rolling_metric(asset, benchmark, window, |act, ben| {
             let act: Vec<f64> = act.iter().zip(ben).map(|(&a, &b)| a - b).collect();
             let m = mean(&act);
-            let sd = crate::fm::sqrt(act.iter().map(|d| (d - m) * (d - m)).sum::<f64>() / act.len() as f64);
-            if sd > 0.0 { m * crate::fm::sqrt(252.0) / sd } else { 0.0 }
+            let sd = crate::fm::sqrt(
+                act.iter().map(|d| (d - m) * (d - m)).sum::<f64>() / act.len() as f64,
+            );
+            if sd > 0.0 {
+                m * crate::fm::sqrt(252.0) / sd
+            } else {
+                0.0
+            }
         })
     }
 
@@ -191,7 +218,9 @@ pub mod concentration {
     /// sum to 10_000 bp; [`ConcentrationError::NegativeWeight`] on a
     /// negative entry.
     pub fn hhi(weights_bp: &[i64]) -> Result<i64, ConcentrationError> {
-        let total: i64 = weights_bp.iter().try_fold(0i64, |acc, &w| acc.checked_add(w))
+        let total: i64 = weights_bp
+            .iter()
+            .try_fold(0i64, |acc, &w| acc.checked_add(w))
             .ok_or(ConcentrationError::WeightsDoNotSum)?;
         if total != 10_000 {
             return Err(ConcentrationError::WeightsDoNotSum);
@@ -203,9 +232,7 @@ pub mod concentration {
         }
         weights_bp
             .iter()
-            .try_fold(0i64, |acc, &w| {
-                acc.checked_add(w.checked_mul(w)?)
-            })
+            .try_fold(0i64, |acc, &w| acc.checked_add(w.checked_mul(w)?))
             .ok_or(ConcentrationError::WeightsDoNotSum)
     }
 

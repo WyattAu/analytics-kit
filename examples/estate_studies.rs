@@ -68,13 +68,21 @@ fn ff_window(root: &str, n: usize) -> Vec<(i64, f64, f64, f64, f64)> {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let root = args.get(1).cloned().unwrap_or_else(|| "/fast/quant-data".into());
-    let db_path = args.get(2).cloned().unwrap_or_else(|| "etf-database.json".into());
+    let root = args
+        .get(1)
+        .cloned()
+        .unwrap_or_else(|| "/fast/quant-data".into());
+    let db_path = args
+        .get(2)
+        .cloned()
+        .unwrap_or_else(|| "etf-database.json".into());
 
     // ---------------- G-03: factor exposure of core ETFs ----------------
     let window = ff_window(&root, 60);
-    let window_dates: BTreeMap<i64, (f64, f64, f64, f64)> =
-        window.iter().map(|&(d, m, s, h, r)| (d, (m, s, h, r))).collect();
+    let window_dates: BTreeMap<i64, (f64, f64, f64, f64)> = window
+        .iter()
+        .map(|&(d, m, s, h, r)| (d, (m, s, h, r)))
+        .collect();
     let etfs = ["SPY", "QQQ", "IWM", "DIA", "VTI", "GLD", "TLT", "AGG"];
     println!("# G-03 Factor exposure of core ETFs (FF 3-factor, 60d)\n");
     println!("| ETF | alpha (bp/d) | beta_mkt | beta_smb | beta_hml | R2 | n |");
@@ -88,7 +96,13 @@ fn main() {
                 let d = ymd(ts);
                 if let Some(&(mkt, smb, hml, rf)) = window_dates.get(&d) {
                     let ret = px / ppx - 1.0;
-                    rows.push(RegressionRow { date: d, y: ret - rf, mkt, smb, hml });
+                    rows.push(RegressionRow {
+                        date: d,
+                        y: ret - rf,
+                        mkt,
+                        smb,
+                        hml,
+                    });
                 }
             }
             prev = Some((ts, px));
@@ -96,7 +110,12 @@ fn main() {
         match regress(&rows) {
             Ok(r) => println!(
                 "| {sym} | {:.2} | {:.3} | {:.3} | {:.3} | {:.3} | {} |",
-                r.beta[0] * 1e4, r.beta[1], r.beta[2], r.beta[3], r.r2, r.n
+                r.beta[0] * 1e4,
+                r.beta[1],
+                r.beta[2],
+                r.beta[3],
+                r.r2,
+                r.n
             ),
             Err(e) => println!("| {sym} | regression failed: {e:?} |"),
         }
@@ -134,7 +153,11 @@ fn main() {
             let dd = analytics_kit::drawdown::analyze(&prices);
             dd_rows.push((sym.clone(), dd.max_drawdown, dd.recovery_index.is_some()));
             // tracking error vs SPY over common timestamps
-            let common: Vec<i64> = tape.keys().filter(|t| spy_ret.contains_key(t)).copied().collect();
+            let common: Vec<i64> = tape
+                .keys()
+                .filter(|t| spy_ret.contains_key(t))
+                .copied()
+                .collect();
             if common.len() > 60 {
                 let ret_series: Vec<f64> = {
                     let mut m = Vec::new();
@@ -150,7 +173,11 @@ fn main() {
                 };
                 let bench: Vec<f64> = common.iter().skip(1).map(|t| spy_ret[t]).collect();
                 let n = ret_series.len().min(bench.len());
-                let te = analytics_kit::rolling::rolling_tracking_error(&ret_series[..n], &bench[..n], n);
+                let te = analytics_kit::rolling::rolling_tracking_error(
+                    &ret_series[..n],
+                    &bench[..n],
+                    n,
+                );
                 if let Some(v) = te.last() {
                     te_rows.push((sym, *v));
                 }
@@ -158,15 +185,58 @@ fn main() {
         }
     }
     dd_rows.sort_by(|a, b| a.1.total_cmp(&b.1));
-    println!("\n# G-02 Drawdown anatomy ({0} funds, 5y daily)\n", dd_rows.len());
-    println!("- deepest 5: {}", dd_rows.iter().take(5).map(|(t, d, _)| format!("{t} {:.1}%", d * 100.0)).collect::<Vec<_>>().join(", "));
-    println!("- shallowest 5: {}", dd_rows.iter().rev().take(5).map(|(t, d, _)| format!("{t} {:.1}%", d * 100.0)).collect::<Vec<_>>().join(", "));
-    println!("- never recovered (still underwater): {}", dd_rows.iter().filter(|(_, _, r)| !r).count());
+    println!(
+        "\n# G-02 Drawdown anatomy ({0} funds, 5y daily)\n",
+        dd_rows.len()
+    );
+    println!(
+        "- deepest 5: {}",
+        dd_rows
+            .iter()
+            .take(5)
+            .map(|(t, d, _)| format!("{t} {:.1}%", d * 100.0))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    println!(
+        "- shallowest 5: {}",
+        dd_rows
+            .iter()
+            .rev()
+            .take(5)
+            .map(|(t, d, _)| format!("{t} {:.1}%", d * 100.0))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    println!(
+        "- never recovered (still underwater): {}",
+        dd_rows.iter().filter(|(_, _, r)| !r).count()
+    );
 
     te_rows.sort_by(|a, b| a.1.total_cmp(&b.1));
-    println!("\n# G-04 Tracking error vs SPY league ({0} funds, annualised)\n", te_rows.len());
-    println!("- tightest 5: {}", te_rows.iter().take(5).map(|(t, v)| format!("{t} {:.2}%", v * 100.0)).collect::<Vec<_>>().join(", "));
-    println!("- widest 5: {}", te_rows.iter().rev().take(5).map(|(t, v)| format!("{t} {:.2}%", v * 100.0)).collect::<Vec<_>>().join(", "));
+    println!(
+        "\n# G-04 Tracking error vs SPY league ({0} funds, annualised)\n",
+        te_rows.len()
+    );
+    println!(
+        "- tightest 5: {}",
+        te_rows
+            .iter()
+            .take(5)
+            .map(|(t, v)| format!("{t} {:.2}%", v * 100.0))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    println!(
+        "- widest 5: {}",
+        te_rows
+            .iter()
+            .rev()
+            .take(5)
+            .map(|(t, v)| format!("{t} {:.2}%", v * 100.0))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
 
     // ---------------- G-01: sector concentration (HHI) ----------------
     let text = std::fs::read_to_string(&db_path).unwrap_or_else(|e| panic!("{db_path}: {e}"));
@@ -195,12 +265,34 @@ fn main() {
         }
     }
     rows.sort_by_key(|r| r.1);
-    println!("\n# G-01 Sector concentration across the ETF database ({} funds)\n", rows.len());
-    println!("- most diversified (lowest HHI): {}", rows.iter().take(5)
-        .map(|(t, h)| format!("{t} {h}")).collect::<Vec<_>>().join(", "));
-    println!("- most concentrated (highest HHI): {}", rows.iter().rev().take(5)
-        .map(|(t, h)| format!("{t} {h}")).collect::<Vec<_>>().join(", "));
+    println!(
+        "\n# G-01 Sector concentration across the ETF database ({} funds)\n",
+        rows.len()
+    );
+    println!(
+        "- most diversified (lowest HHI): {}",
+        rows.iter()
+            .take(5)
+            .map(|(t, h)| format!("{t} {h}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    println!(
+        "- most concentrated (highest HHI): {}",
+        rows.iter()
+            .rev()
+            .take(5)
+            .map(|(t, h)| format!("{t} {h}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
     let median = rows[rows.len() / 2].1;
-    println!("- median HHI: {median} bp^2 ({:.0} on the pct^2 scale; DOJ: >2500 highly concentrated)", median as f64 / 1e4);
-    println!("- funds above the DOJ 2500 threshold: {}", rows.iter().filter(|(_, h)| *h > 25_000_000).count());
+    println!(
+        "- median HHI: {median} bp^2 ({:.0} on the pct^2 scale; DOJ: >2500 highly concentrated)",
+        median as f64 / 1e4
+    );
+    println!(
+        "- funds above the DOJ 2500 threshold: {}",
+        rows.iter().filter(|(_, h)| *h > 25_000_000).count()
+    );
 }

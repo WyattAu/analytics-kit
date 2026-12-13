@@ -9,7 +9,11 @@ use alloc::vec::Vec;
 /// `closes.len() − n_days` (or 0 when there is no full lookback).
 #[must_use]
 pub fn relative_strength(closes: &[f64], benchmark_closes: &[f64], n_days: usize) -> Vec<f64> {
-    assert_eq!(closes.len(), benchmark_closes.len(), "series must be equal length");
+    assert_eq!(
+        closes.len(),
+        benchmark_closes.len(),
+        "series must be equal length"
+    );
     let mut out = Vec::new();
     if closes.len() <= n_days {
         return out;

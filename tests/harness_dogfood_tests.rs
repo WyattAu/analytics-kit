@@ -31,14 +31,30 @@ fn fixture_json(name: &str) -> serde_json::Value {
 fn stress_replays_golden_scenarios() {
     let raw = fixture_json("stress.json");
     for case in raw["data"]["cases"].as_array().unwrap() {
-        let weights: Vec<f64> = case["weights"].as_array().unwrap()
-            .iter().map(|v| v.as_f64().unwrap()).collect();
-        let shocks: Vec<f64> = case["shocks"].as_array().unwrap()
-            .iter().map(|v| v.as_f64().unwrap()).collect();
+        let weights: Vec<f64> = case["weights"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
+        let shocks: Vec<f64> = case["shocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
         let res = stress::replay(&weights, &shocks).expect("replay");
         let expected = case["expected_portfolio_shock"].as_f64().unwrap();
-        assert!((res.portfolio_shock - expected).abs() < 1e-12, "{}", case["name"]);
-        for (a, e) in res.contributions.iter().zip(case["expected_contributions"].as_array().unwrap()) {
+        assert!(
+            (res.portfolio_shock - expected).abs() < 1e-12,
+            "{}",
+            case["name"]
+        );
+        for (a, e) in res
+            .contributions
+            .iter()
+            .zip(case["expected_contributions"].as_array().unwrap())
+        {
             assert!((a - e.as_f64().unwrap()).abs() < 1e-12);
         }
     }
@@ -49,11 +65,19 @@ fn brinson_matches_textbook_example() {
     let raw = fixture_json("brinson.json");
     let d = &raw["data"];
     let vec_of = |k: &str| -> Vec<f64> {
-        d[k].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect()
+        d[k].as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect()
     };
-    let b = attribution::brinson(&vec_of("portfolio_weights"), &vec_of("benchmark_weights"),
-                                 &vec_of("portfolio_returns"), &vec_of("benchmark_returns"))
-        .expect("brinson");
+    let b = attribution::brinson(
+        &vec_of("portfolio_weights"),
+        &vec_of("benchmark_weights"),
+        &vec_of("portfolio_returns"),
+        &vec_of("benchmark_returns"),
+    )
+    .expect("brinson");
     let e = &d["expected"];
     assert!((b.allocation - e["allocation"].as_f64().unwrap()).abs() < 1e-12);
     assert!((b.selection - e["selection"].as_f64().unwrap()).abs() < 1e-12);
@@ -73,8 +97,13 @@ fn momentum_matches_golden_fixture_spy_qqq_via_harness() {
     let actual = relative_strength(&spy, &qqq, n);
     let outcomes = compare_series(&expected, &actual, 1e-12);
     let failed: Vec<_> = outcomes.iter().filter(|c| !c.passed).collect();
-    assert!(failed.is_empty(), "{} of {} points diverged: {:?}",
-            failed.len(), outcomes.len(), failed.first());
+    assert!(
+        failed.is_empty(),
+        "{} of {} points diverged: {:?}",
+        failed.len(),
+        outcomes.len(),
+        failed.first()
+    );
 }
 
 #[test]

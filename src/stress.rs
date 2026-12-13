@@ -24,10 +24,12 @@ pub fn replay(weights: &[f64], shocks: &[f64]) -> Result<StressResult, StressErr
     if weights.len() != shocks.len() {
         return Err(StressError::LengthMismatch);
     }
-    let contributions: Vec<f64> =
-        weights.iter().zip(shocks).map(|(&w, &s)| w * s).collect();
+    let contributions: Vec<f64> = weights.iter().zip(shocks).map(|(&w, &s)| w * s).collect();
     let portfolio_shock = contributions.iter().sum();
-    Ok(StressResult { portfolio_shock, contributions })
+    Ok(StressResult {
+        portfolio_shock,
+        contributions,
+    })
 }
 
 /// Stress error variants.
