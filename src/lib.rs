@@ -120,6 +120,11 @@ pub mod stress;
 pub mod stylebox;
 pub mod tail;
 
+/// Golden-fixture harness (N-02): record, replay, and conformance
+/// reporting. Requires the `json` feature.
+#[cfg(feature = "json")]
+pub mod fixtures;
+
 // omega analytics live in the tail module (threshold-based); re-exported
 // at the crate root for the documented paths.
 pub use tail::{omega_ratio, omega_surface, probit};
