@@ -22,9 +22,14 @@ serde = { version = "1", default-features = false, features = ["derive", "alloc"
 serde_json = { version = "1", features = ["std", "float_roundtrip"], optional = true }
 
 [dev-dependencies]
+criterion = "0.5"
 proptest = "1"
 serde_json = "1"
 conformance-kit = { git = "https://github.com/WyattAu/conformance-kit", features = ["json"] }
+
+[[bench]]
+name = "rolling"
+harness = false
 
 [package.metadata.docs.rs]
 all-features = true

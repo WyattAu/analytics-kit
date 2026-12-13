@@ -86,6 +86,30 @@ fn drawdown_recorded_fixture_reports_100_percent() {
 }
 
 #[test]
+fn rolling_windowed_fixture_reports_100_percent() {
+    let raw = fixture_json("rolling-windowed.json");
+    let fx = Fixture::from_value(&raw).expect("envelope");
+    let cases = raw["data"]["cases"].as_array().expect("cases").len();
+    let report = fx
+        .replay(|input| {
+            let asset: Vec<f64> = serde_json::from_value(input["asset"].clone()).expect("asset");
+            let benchmark: Vec<f64> =
+                serde_json::from_value(input["benchmark"].clone()).expect("benchmark");
+            let window = input["window"].as_u64().expect("window") as usize;
+            Ok::<Value, std::convert::Infallible>(json!({
+                "beta": analytics_kit::rolling::rolling_beta(&asset, &benchmark, window),
+                "tracking_error_annual":
+                    analytics_kit::rolling::rolling_tracking_error(&asset, &benchmark, window),
+                "information_ratio":
+                    analytics_kit::rolling::rolling_information_ratio(&asset, &benchmark, window),
+            }))
+        })
+        .expect("replay");
+    assert_eq!(report.cases(), cases);
+    assert_fully_conformant(&report);
+}
+
+#[test]
 fn replay_reports_divergence_with_paths_and_rate() {
     let fx = Fixture::record("broken", Reference::new("hand", "1"))
         .case("case-a", json!({"x": 1}), json!({"y": [1.0, 2.0]}))

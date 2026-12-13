@@ -116,6 +116,7 @@ pub mod frontier;
 pub mod linalg;
 pub mod momentum;
 pub mod overlap;
+pub mod rolling;
 pub mod stress;
 pub mod stylebox;
 pub mod tail;
@@ -128,84 +129,6 @@ pub mod fixtures;
 // omega analytics live in the tail module (threshold-based); re-exported
 // at the crate root for the documented paths.
 pub use tail::{omega_ratio, omega_surface, probit};
-
-/// Rolling performance analytics (A-04).
-pub mod rolling {
-    use alloc::vec::Vec;
-    /// Rolling single-factor beta over `window` observations:
-    /// cov(asset, benchmark) / var(benchmark). One output per full
-    /// window (length = n - window + 1).
-    #[must_use]
-    pub fn rolling_beta(asset: &[f64], benchmark: &[f64], window: usize) -> Vec<f64> {
-        rolling_metric(asset, benchmark, window, |act, ben| {
-            let ma = mean(act);
-            let mb = mean(ben);
-            let mut cov = 0.0;
-            let mut var = 0.0;
-            for j in 0..act.len() {
-                cov += (act[j] - ma) * (ben[j] - mb);
-                var += (ben[j] - mb) * (ben[j] - mb);
-            }
-            if var > 0.0 {
-                cov / var
-            } else {
-                0.0
-            }
-        })
-    }
-
-    /// Annualised tracking error per window (std of active returns,
-    /// sqrt(252) annualisation).
-    #[must_use]
-    pub fn rolling_tracking_error(asset: &[f64], benchmark: &[f64], window: usize) -> Vec<f64> {
-        rolling_metric(asset, benchmark, window, |act, ben| {
-            let act: Vec<f64> = act.iter().zip(ben).map(|(&a, &b)| a - b).collect();
-            let m = mean(&act);
-            let sd = crate::fm::sqrt(
-                act.iter().map(|d| (d - m) * (d - m)).sum::<f64>() / act.len() as f64,
-            );
-            sd * crate::fm::sqrt(252.0)
-        })
-    }
-
-    /// Annualised information ratio per window (mean active / std
-    /// active, sqrt(252) annualisation; 0 when std is 0).
-    #[must_use]
-    pub fn rolling_information_ratio(asset: &[f64], benchmark: &[f64], window: usize) -> Vec<f64> {
-        rolling_metric(asset, benchmark, window, |act, ben| {
-            let act: Vec<f64> = act.iter().zip(ben).map(|(&a, &b)| a - b).collect();
-            let m = mean(&act);
-            let sd = crate::fm::sqrt(
-                act.iter().map(|d| (d - m) * (d - m)).sum::<f64>() / act.len() as f64,
-            );
-            if sd > 0.0 {
-                m * crate::fm::sqrt(252.0) / sd
-            } else {
-                0.0
-            }
-        })
-    }
-
-    fn mean(v: &[f64]) -> f64 {
-        v.iter().sum::<f64>() / v.len() as f64
-    }
-
-    fn rolling_metric(
-        asset: &[f64],
-        benchmark: &[f64],
-        window: usize,
-        f: impl Fn(&[f64], &[f64]) -> f64,
-    ) -> Vec<f64> {
-        assert_eq!(asset.len(), benchmark.len(), "series must be equal length");
-        let mut out = Vec::new();
-        if asset.len() >= window {
-            for i in 0..=asset.len() - window {
-                out.push(f(&asset[i..i + window], &benchmark[i..i + window]));
-            }
-        }
-        out
-    }
-}
 
 /// Concentration analytics.
 pub mod concentration {
