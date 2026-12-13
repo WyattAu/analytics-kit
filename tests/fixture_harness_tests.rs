@@ -21,7 +21,11 @@ fn fixture_json(name: &str) -> Value {
 
 /// Replay a recorded fixture and require 100% conformance.
 fn assert_fully_conformant(report: &ConformanceReport) {
-    assert!(report.is_fully_conformant(), "{report}");
+    assert!(
+        report.is_fully_conformant(),
+        "{report}: {:#?}",
+        report.mismatches()
+    );
     assert_eq!(report.conformance(), 1.0, "{report}");
     assert_eq!(report.conformance_pct(), 100.0, "{report}");
     assert!(report.meets(1.0), "{report}");
@@ -102,6 +106,34 @@ fn rolling_windowed_fixture_reports_100_percent() {
                     analytics_kit::rolling::rolling_tracking_error(&asset, &benchmark, window),
                 "information_ratio":
                     analytics_kit::rolling::rolling_information_ratio(&asset, &benchmark, window),
+            }))
+        })
+        .expect("replay");
+    assert_eq!(report.cases(), cases);
+    assert_fully_conformant(&report);
+}
+
+#[test]
+fn cornish_fisher_fixture_reports_100_percent() {
+    let raw = fixture_json("tail-cornish-fisher.json");
+    let fx = Fixture::from_value(&raw).expect("envelope");
+    let cases = raw["data"]["cases"].as_array().expect("cases").len();
+    let report = fx
+        .replay(|input| {
+            let returns: Vec<f64> =
+                serde_json::from_value(input["returns"].clone()).expect("returns");
+            let confidence = input["confidence"].as_f64().expect("confidence");
+            let out = analytics_kit::tail::cornish_fisher_var(&returns, confidence)
+                .map_err(|e| format!("{e:?}"))?;
+            Ok::<Value, String>(json!({
+                "mean": out.mean,
+                "sigma": out.sigma,
+                "skew": out.skew,
+                "excess_kurtosis": out.excess_kurtosis,
+                "z": out.z,
+                "z_cf": out.z_cf,
+                "var": out.var,
+                "es": out.es,
             }))
         })
         .expect("replay");

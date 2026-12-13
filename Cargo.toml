@@ -31,5 +31,9 @@ conformance-kit = { git = "https://github.com/WyattAu/conformance-kit", features
 name = "rolling"
 harness = false
 
+[[bench]]
+name = "tail"
+harness = false
+
 [package.metadata.docs.rs]
 all-features = true

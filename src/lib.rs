@@ -25,6 +25,9 @@ pub(crate) mod fm {
     pub fn powf(x: f64, y: f64) -> f64 {
         libm::pow(x, y)
     }
+    pub fn exp(x: f64) -> f64 {
+        libm::exp(x)
+    }
 }
 #[cfg(feature = "std")]
 pub(crate) mod fm {
@@ -36,6 +39,9 @@ pub(crate) mod fm {
     }
     pub fn powf(x: f64, y: f64) -> f64 {
         x.powf(y)
+    }
+    pub fn exp(x: f64) -> f64 {
+        x.exp()
     }
 }
 

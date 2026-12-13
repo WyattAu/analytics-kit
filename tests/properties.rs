@@ -1,0 +1,311 @@
+//! N-03 property-suite scaffold: the reusable contract for analytics
+//! functions, with its first four consumers (drawdown, HHI, rolling
+//! beta, Cornish-Fisher VaR).
+//!
+//! ## Scaffold contract
+//!
+//! [`analytics_properties!`] enrolls one entry point and generates a
+//! proptest case over adversarial inputs. For every generated input:
+//!
+//! 1. **No panic.** The call returns for empty, constant,
+//!    NaN-containing, infinite, and extreme-magnitude inputs. A panic
+//!    fails the case, so "returns" is the whole assertion.
+//! 2. **Finite in, finite-or-documented-NaN out.** When the input is
+//!    well formed (the predicate the consumer passes: finite
+//!    observations inside `FINITE_BOUND`, plus the function's
+//!    structural preconditions), every observed output value is finite
+//!    or NaN. An infinity is never acceptable from a well-formed input;
+//!    NaN is acceptable only where the function documents propagation
+//!    (NUMERIC-STANDARD NS-23).
+//!
+//! Scale invariance is a per-function claim, not part of the macro: a
+//! consumer that claims it writes a property beside its enrollment with
+//! the documented combined tolerance (NS-20). The four consumers:
+//!
+//! - **drawdown**: scale invariant under a positive price rescale
+//!   (fractions are ratios).
+//! - **HHI**: *no* scale invariance claimed. Basis-point weights are an
+//!   exact share domain summing to 10000; rescaling is not a valid
+//!   operation. Permutation invariance is asserted instead.
+//! - **rolling beta**: scale invariant under an exact power-of-two
+//!   rescale of the asset series, `beta(k a, b) = k beta(a, b)`; the
+//!   assertion is exact because power-of-two scaling commutes with
+//!   every IEEE 754 operation the estimator performs (NS-19 legal:
+//!   bit-identical replay).
+//! - **Cornish-Fisher VaR/ES**: scale invariant under a positive
+//!   return rescale for series whose shape is numerically determined
+//!   (dispersion above the rounding floor).
+//!
+//! `tests/property_tests.rs` keeps the per-function invariant suite
+//! (bounds, signs, lengths); this file is the general contract.
+
+use proptest::prelude::*;
+
+use analytics_kit::concentration::{hhi, ConcentrationError};
+use analytics_kit::drawdown::{analyze, Drawdown};
+use analytics_kit::rolling::rolling_beta;
+use analytics_kit::tail::{cornish_fisher_var, CornishFisherVar, VarResult};
+
+/// Bound on well-formed f64 observations: large enough to exercise
+/// magnitudes, small enough that squaring and summing cannot overflow.
+const FINITE_BOUND: f64 = 1e3;
+
+/// The well-formed numeric domain for the finite-output half of the
+/// contract: finite and inside `FINITE_BOUND`.
+fn bounded(xs: &[f64]) -> bool {
+    xs.iter().all(|x| x.is_finite() && x.abs() <= FINITE_BOUND)
+}
+
+/// Adversarial and well-formed f64 series in one strategy: empty,
+/// constant, NaN, infinities, arbitrary bit patterns, and bounded
+/// finite values.
+fn f64_series() -> impl Strategy<Value = Vec<f64>> {
+    prop_oneof![
+        Just(Vec::new()),
+        Just(vec![0.0; 8]),
+        Just(vec![2.0; 8]),
+        Just(vec![f64::NAN; 8]),
+        Just(vec![f64::INFINITY; 4]),
+        Just(vec![f64::NEG_INFINITY, -1.0, 1.0]),
+        prop::collection::vec(prop::num::f64::ANY, 0..40),
+        prop::collection::vec(-FINITE_BOUND..FINITE_BOUND, 0..40),
+    ]
+}
+
+/// Normalise positive weights to exactly 10000 bp (the HHI domain).
+fn normalize_bp(weights: &[i64]) -> Vec<i64> {
+    let total: i64 = weights.iter().sum();
+    let mut out: Vec<i64> = weights.iter().map(|&w| w * 10_000 / total).collect();
+    let drift = 10_000 - out.iter().sum::<i64>();
+    out[0] += drift;
+    out
+}
+
+/// Adversarial and well-formed basis-point weight vectors.
+fn bp_weights() -> impl Strategy<Value = Vec<i64>> {
+    prop_oneof![
+        Just(Vec::new()),
+        Just(vec![10_000]),
+        Just(vec![i64::MAX, i64::MAX]),
+        Just(vec![-1, 10_001]),
+        prop::collection::vec(prop::num::i64::ANY, 0..12),
+        prop::collection::vec(1i64..5_000, 2..12).prop_map(|w| normalize_bp(&w)),
+    ]
+}
+
+fn rolling_input() -> impl Strategy<Value = (Vec<f64>, Vec<f64>, usize)> {
+    (
+        f64_series(),
+        f64_series(),
+        prop_oneof![Just(0usize), Just(1), Just(2), Just(60), 0usize..25],
+    )
+}
+
+fn tail_input() -> impl Strategy<Value = (Vec<f64>, f64)> {
+    (
+        f64_series(),
+        prop_oneof![
+            Just(0.95),
+            Just(0.99),
+            Just(0.0),
+            Just(1.0),
+            Just(f64::NAN),
+            Just(-1.0),
+            Just(2.0),
+            0.01f64..0.99,
+        ],
+    )
+}
+
+fn drawdown_observe(dd: &Drawdown) -> Vec<f64> {
+    let mut out = Vec::with_capacity(dd.underwater.len() + 1);
+    out.push(dd.max_drawdown);
+    out.extend(dd.underwater.iter().map(|u| u.fraction));
+    out
+}
+
+fn tail_observe(out: &VarResult<CornishFisherVar>) -> Vec<f64> {
+    match out {
+        Ok(v) => vec![
+            v.mean,
+            v.sigma,
+            v.skew,
+            v.excess_kurtosis,
+            v.z,
+            v.z_cf,
+            v.var,
+            v.es,
+        ],
+        Err(_) => Vec::new(),
+    }
+}
+
+/// The scaffold: enroll one entry point.
+///
+/// See the module documentation for the contract. `well_formed` decides
+/// which generated inputs carry the finite-output obligation; the
+/// no-panic half applies to every input.
+macro_rules! analytics_properties {
+    (
+        $name:ident,
+        input: $strategy:expr,
+        well_formed: $well_formed:expr,
+        call: $call:expr,
+        observe: $observe:expr $(,)?
+    ) => {
+        proptest! {
+            #![proptest_config(ProptestConfig::with_cases(256))]
+
+            #[test]
+            fn $name(input in $strategy) {
+                let output = ($call)(input.clone());
+                if ($well_formed)(&input) {
+                    for observed in ($observe)(&output) {
+                        prop_assert!(
+                            observed.is_finite() || observed.is_nan(),
+                            "well-formed input {:?} produced a non-finite, non-NaN output: {}",
+                            input,
+                            observed
+                        );
+                    }
+                }
+            }
+        }
+    };
+}
+
+// Consumer 1: drawdown. The well-formed domain is a non-negative price
+// or NAV series: with a non-negative running peak every underwater
+// fraction is in [-1, 0] and finite.
+analytics_properties!(
+    drawdown_contract,
+    input: f64_series(),
+    well_formed: |prices: &Vec<f64>| {
+        prices
+            .iter()
+            .all(|p| p.is_finite() && (0.0..=FINITE_BOUND).contains(p))
+    },
+    call: |prices: Vec<f64>| analyze(&prices),
+    observe: |dd: &Drawdown| drawdown_observe(dd),
+);
+
+// Consumer 2: HHI. Well formed: bp weights, non-negative, summing to
+// 10000. The i64 domain is exact, so the observation is exact.
+analytics_properties!(
+    hhi_contract,
+    input: bp_weights(),
+    well_formed: |w: &Vec<i64>| {
+        !w.is_empty()
+            && w.iter().all(|&x| x >= 0)
+            && w.iter().try_fold(0i64, |acc, &x| acc.checked_add(x)) == Some(10_000)
+    },
+    call: |w: Vec<i64>| hhi(&w),
+    observe: |out: &Result<i64, ConcentrationError>| {
+        out.iter().map(|&v| v as f64).collect::<Vec<_>>()
+    },
+);
+
+// Consumer 3: rolling beta.
+analytics_properties!(
+    rolling_beta_contract,
+    input: rolling_input(),
+    well_formed: |input: &(Vec<f64>, Vec<f64>, usize)| {
+        let (asset, benchmark, window) = input;
+        bounded(asset)
+            && bounded(benchmark)
+            && *window >= 2
+            && *window <= asset.len().min(benchmark.len())
+    },
+    call: |(asset, benchmark, window): (Vec<f64>, Vec<f64>, usize)| {
+        rolling_beta(&asset, &benchmark, window)
+    },
+    observe: |out: &Vec<f64>| out.clone(),
+);
+
+// Consumer 4: Cornish-Fisher VaR/ES. Well formed: finite returns and a
+// confidence strictly inside (0, 1).
+analytics_properties!(
+    tail_contract,
+    input: tail_input(),
+    well_formed: |input: &(Vec<f64>, f64)| {
+        let (returns, confidence) = input;
+        bounded(returns) && *confidence > 0.0 && *confidence < 1.0
+    },
+    call: |(returns, confidence): (Vec<f64>, f64)| cornish_fisher_var(&returns, confidence),
+    observe: |out: &VarResult<CornishFisherVar>| tail_observe(out),
+);
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(256))]
+
+    // Drawdown scale invariance: a positive price rescale leaves every
+    // fraction unchanged (ratios of same-scale quantities).
+    #[test]
+    fn drawdown_is_scale_invariant(
+        prices in prop::collection::vec(1e-6..FINITE_BOUND, 0..40),
+        k in 1e-3..1e3f64,
+    ) {
+        let base = analyze(&prices);
+        let scaled: Vec<f64> = prices.iter().map(|p| p * k).collect();
+        let rescaled = analyze(&scaled);
+        prop_assert!((base.max_drawdown - rescaled.max_drawdown).abs() <= 1e-12);
+        prop_assert_eq!(base.underwater.len(), rescaled.underwater.len());
+        for (a, b) in base.underwater.iter().zip(&rescaled.underwater) {
+            prop_assert!((a.fraction - b.fraction).abs() <= 1e-12);
+        }
+    }
+
+    // HHI claims no scale invariance (basis points are an exact share
+    // domain), but the index is a sum of squares: order-independent.
+    #[test]
+    fn hhi_is_permutation_invariant(weights in prop::collection::vec(1i64..5_000, 2..12)) {
+        let w = normalize_bp(&weights);
+        let mut permuted = w.clone();
+        permuted.reverse();
+        prop_assert_eq!(hhi(&w).ok(), hhi(&permuted).ok());
+    }
+
+    // Rolling beta: homogeneous of degree one in the asset series. The
+    // rescale is a power of two, which is exact in IEEE 754, so every
+    // sum, product and quotient scales exactly and the assertion is
+    // bit-exact (NS-19).
+    #[test]
+    fn rolling_beta_scales_exactly_with_the_asset(
+        asset in prop::collection::vec(-FINITE_BOUND..FINITE_BOUND, 2..40),
+        benchmark in prop::collection::vec(-FINITE_BOUND..FINITE_BOUND, 2..40),
+        window in 2usize..20,
+        k in prop::sample::select(vec![0.125f64, 0.25, 0.5, 2.0, 4.0, 8.0]),
+    ) {
+        prop_assume!(window <= asset.len().min(benchmark.len()));
+        let scaled: Vec<f64> = asset.iter().map(|a| a * k).collect();
+        let base = rolling_beta(&asset, &benchmark, window);
+        let rescaled = rolling_beta(&scaled, &benchmark, window);
+        prop_assert_eq!(base.len(), rescaled.len());
+        for (b, s) in base.iter().zip(&rescaled) {
+            prop_assert_eq!(*s, k * b);
+        }
+    }
+
+    // Cornish-Fisher VaR/ES: both are affine in the return scale, so a
+    // positive rescale multiplies them by the same factor. The shape
+    // moments are ratios and are scale-free in exact arithmetic; the
+    // dispersion precondition keeps them numerically determined
+    // (a near-constant sample loses the shape to cancellation).
+    #[test]
+    fn tail_var_scales_with_returns(
+        returns in prop::collection::vec(-10.0..10.0f64, 1..40),
+        k in 1e-3..1e3f64,
+    ) {
+        let base = cornish_fisher_var(&returns, 0.95).expect("non-empty");
+        prop_assume!(base.sigma > 1e-2 * (1.0 + base.mean.abs()));
+        let scaled: Vec<f64> = returns.iter().map(|r| r * k).collect();
+        let rescaled = cornish_fisher_var(&scaled, 0.95).expect("non-empty");
+        for (b, s) in [(base.var, rescaled.var), (base.es, rescaled.es)] {
+            let expected = k * b;
+            prop_assert!(
+                (s - expected).abs() <= 1e-9 + 1e-9 * expected.abs(),
+                "{s} vs {expected} (k {k})"
+            );
+        }
+    }
+}
