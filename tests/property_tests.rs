@@ -1,6 +1,7 @@
 //! Property tests (N-03): overflow/rounding invariants for the
 //! analytics core. No fixed expected values — the properties must
 //! hold for ALL inputs.
+#![cfg(not(target_arch = "wasm32"))] // proptest is a host-only dev-dep
 
 use proptest::prelude::*;
 

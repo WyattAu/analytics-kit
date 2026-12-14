@@ -14,6 +14,13 @@ math admits it. The `json` feature exposes `fixtures`, the N-02
 harness: record reference outputs, replay them, and report conformance
 percent with the numeric standard's tolerance policy.
 
+The `json` feature also exposes `widget`, the WS-D widget factory: a
+`Widget` contract (`name`, `compute` over JSON input/output), a
+duplicate-rejecting `WidgetRegistry` with deterministic serialization,
+and the drawdown widget (`{"prices": [...]}` in, max drawdown / trough /
+recovery / underwater out) with a recorded golden fixture replayed at
+100% conformance.
+
 `#![no_std]` + `alloc` core. Returns/ratios are f64 (documented
 tolerance); weights are basis points in i64 (integer, exact) per the
 estate numeric standard.

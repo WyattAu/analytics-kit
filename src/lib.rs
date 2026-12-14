@@ -133,6 +133,11 @@ pub mod tail;
 #[cfg(feature = "json")]
 pub mod fixtures;
 
+/// Widget factory (WS-D): the JSON-in/JSON-out contract, the widget
+/// registry, and the drawdown widget. Requires the `json` feature.
+#[cfg(feature = "json")]
+pub mod widget;
+
 // Threshold-based analytics are re-exported at the crate root for the
 // documented paths: the omega surface (A-06) and the normal quantile.
 pub use omega::{omega, omega_surface};

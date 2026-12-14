@@ -1,0 +1,95 @@
+{
+ "data": {
+  "cases": [
+   {
+    "expected": {
+     "max_drawdown": -0.5,
+     "recovery_index": 9,
+     "trough_index": 4,
+     "underwater": [
+      0.0,
+      0.0,
+      0.0,
+      -0.25,
+      -0.5,
+      -0.4166666666666667,
+      -0.3333333333333333,
+      -0.16666666666666666,
+      -0.041666666666666664,
+      0.0
+     ]
+    },
+    "input": {
+     "prices": [
+      100,
+      110,
+      120,
+      90,
+      60,
+      70,
+      80,
+      100,
+      115,
+      125
+     ]
+    },
+    "name": "basic"
+   },
+   {
+    "expected": {
+     "max_drawdown": -0.3,
+     "recovery_index": null,
+     "trough_index": 3,
+     "underwater": [
+      0.0,
+      -0.2,
+      -0.1,
+      -0.3
+     ]
+    },
+    "input": {
+     "prices": [
+      100,
+      80,
+      90,
+      70
+     ]
+    },
+    "name": "no-recovery"
+   },
+   {
+    "expected": {
+     "max_drawdown": 0.0,
+     "recovery_index": null,
+     "trough_index": 0,
+     "underwater": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "input": {
+     "prices": [
+      50,
+      50,
+      50
+     ]
+    },
+    "name": "flat"
+   }
+  ],
+  "name": "widget-drawdown",
+  "reference": {
+   "implementation": "python-reference",
+   "version": "1"
+  },
+  "tolerance": {
+   "atol": 1e-12,
+   "rtol": 1e-09
+  }
+ },
+ "fmt": "estate.data",
+ "kind": "quant.fixture.v1",
+ "updated_at": "2026-12-14T00:00:00Z",
+ "ver": 1
+}

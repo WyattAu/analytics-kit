@@ -2,7 +2,7 @@
 //! conformance. The expected values come from the existing golden
 //! fixtures (independent reference implementations), never from the
 //! functions under test (NUMERIC-STANDARD NS-27).
-#![cfg(feature = "json")]
+#![cfg(all(feature = "json", not(target_arch = "wasm32")))]
 
 use std::path::PathBuf;
 

@@ -43,6 +43,7 @@
 //!
 //! `tests/property_tests.rs` keeps the per-function invariant suite
 //! (bounds, signs, lengths); this file is the general contract.
+#![cfg(not(target_arch = "wasm32"))] // proptest is a host-only dev-dep
 
 use proptest::prelude::*;
 
