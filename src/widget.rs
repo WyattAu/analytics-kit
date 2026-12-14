@@ -3,8 +3,10 @@
 //!
 //! A widget is a named computation over [`WidgetInput`] (a JSON value)
 //! producing a [`WidgetOutput`] (a JSON value). Widgets are resolved by
-//! name through [`WidgetRegistry`]; the first real widget,
-//! [`DrawdownWidget`], wraps [`crate::drawdown::analyze`].
+//! name through [`WidgetRegistry`]. The built-ins are [`DrawdownWidget`]
+//! (wraps [`crate::drawdown::analyze`]), [`HhiWidget`] (wraps
+//! [`crate::concentration::hhi`] with the DOJ threshold overlay), and
+//! [`RollingBetaWidget`] (wraps [`crate::rolling`]).
 //!
 //! ## Serialization contract
 //!
@@ -33,6 +35,21 @@ use serde_json::{Map, Value};
 
 /// Stable name of the drawdown widget.
 pub const DRAWDOWN_WIDGET: &str = "drawdown";
+
+/// Stable name of the HHI concentration widget.
+pub const HHI_WIDGET: &str = "hhi";
+
+/// Stable name of the rolling-beta widget.
+pub const ROLLING_BETA_WIDGET: &str = "rolling-beta";
+
+/// DOJ band: HHI below 1500 (on the 0-10,000 scale).
+pub const DOJ_UNCONCENTRATED: &str = "unconcentrated";
+
+/// DOJ band: HHI from 1500 to 2500 inclusive.
+pub const DOJ_MODERATELY_CONCENTRATED: &str = "moderately_concentrated";
+
+/// DOJ band: HHI above 2500.
+pub const DOJ_HIGHLY_CONCENTRATED: &str = "highly_concentrated";
 
 /// A widget input: a JSON value, by convention an object.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -181,6 +198,8 @@ impl WidgetRegistry {
         let mut registry = Self::new();
         // infallible: the built-in names are distinct by construction
         let _ = registry.register(Box::new(DrawdownWidget));
+        let _ = registry.register(Box::new(HhiWidget));
+        let _ = registry.register(Box::new(RollingBetaWidget));
         registry
     }
 
@@ -287,6 +306,214 @@ impl Widget for DrawdownWidget {
         output.insert(
             "underwater".to_string(),
             Value::Array(underwater.into_iter().map(Value::from).collect()),
+        );
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// Classify a holdings HHI (basis-point-squared) into the DOJ band.
+///
+/// The DOJ thresholds are stated on the standard 0-10,000 scale, so the
+/// basis-point-squared HHI is compared against their scaled forms:
+/// above 2500 (25,000,000) is highly concentrated, 1500-2500
+/// (15,000,000-25,000,000) moderately concentrated, below 1500
+/// unconcentrated.
+#[must_use]
+pub fn doj_threshold_band(hhi: i64) -> &'static str {
+    if hhi > 25_000_000 {
+        DOJ_HIGHLY_CONCENTRATED
+    } else if hhi >= 15_000_000 {
+        DOJ_MODERATELY_CONCENTRATED
+    } else {
+        DOJ_UNCONCENTRATED
+    }
+}
+
+/// Normalise relative weights to exactly 10,000 basis points.
+///
+/// Integer division allocates the floor share and the drift is added to
+/// the first weight, so the result is deterministic and sums to exactly
+/// 10,000. `None` is returned for a zero total (empty or all-zero
+/// weights): the call site applies the L-1 zero-denominator convention.
+fn normalize_bp(weights: &[i64]) -> Result<Option<Vec<i64>>, WidgetError> {
+    let mut total: i64 = 0;
+    for &w in weights {
+        if w < 0 {
+            return Err(WidgetError::MalformedInput(
+                "`weights` must be non-negative".to_string(),
+            ));
+        }
+        total = total
+            .checked_add(w)
+            .ok_or_else(|| WidgetError::MalformedInput("`weights` sum overflows".to_string()))?;
+    }
+    if total == 0 {
+        return Ok(None);
+    }
+    let mut bp: Vec<i64> = weights
+        .iter()
+        .map(|&w| (i128::from(w) * 10_000 / i128::from(total)) as i64)
+        .collect();
+    let drift = 10_000 - bp.iter().sum::<i64>();
+    bp[0] += drift; // total > 0, so the slice is non-empty
+    Ok(Some(bp))
+}
+
+/// Parse a required array field of numbers into `f64`.
+fn f64_array(input: &WidgetInput, field: &str) -> Result<Vec<f64>, WidgetError> {
+    let value = input
+        .get(field)
+        .ok_or_else(|| WidgetError::MalformedInput(format!("missing `{field}`")))?;
+    serde_json::from_value(value.clone()).map_err(|err| {
+        WidgetError::MalformedInput(format!("`{field}` must be an array of numbers: {err}"))
+    })
+}
+
+/// Parse a required array field of integers into `i64`.
+fn i64_array(input: &WidgetInput, field: &str) -> Result<Vec<i64>, WidgetError> {
+    let value = input
+        .get(field)
+        .ok_or_else(|| WidgetError::MalformedInput(format!("missing `{field}`")))?;
+    serde_json::from_value(value.clone()).map_err(|err| {
+        WidgetError::MalformedInput(format!("`{field}` must be an array of integers: {err}"))
+    })
+}
+
+/// A `f64` as a JSON number, or `null` when non-finite.
+///
+/// JSON has no NaN or infinity; a non-finite result is emitted as
+/// `null` rather than silently replaced by a finite value (NS-23).
+fn json_number(x: f64) -> Value {
+    if x.is_finite() {
+        Value::from(x)
+    } else {
+        Value::Null
+    }
+}
+
+/// The HHI concentration widget (W-05 base): wraps
+/// [`crate::concentration::hhi`] with the DOJ threshold overlay.
+///
+/// Input: `{"weights": [integer, ...]}` with optional
+/// `"sectors": [label, ...]` parallel to the weights. Weights are
+/// relative and normalised to exactly 10,000 basis points before the
+/// HHI is computed; negative weights are rejected.
+///
+/// Output: `{"hhi": integer, "doj_threshold_band": string}` plus
+/// `"sector_hhi": integer` when sectors are given. `sector_hhi` is the
+/// HHI across sector-aggregated weights (the same function applied to
+/// the per-sector totals).
+///
+/// Edge policy: empty or all-zero weights have a zero total, so the
+/// zero denominator follows L-1: `hhi` (and `sector_hhi`) are `0` and
+/// the band is [`DOJ_UNCONCENTRATED`], never NaN.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct HhiWidget;
+
+impl Widget for HhiWidget {
+    fn name(&self) -> &'static str {
+        HHI_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let weights = i64_array(input, "weights")?;
+        let sectors: Option<Vec<String>> = match input.get("sectors") {
+            Some(value) => Some(serde_json::from_value(value.clone()).map_err(|err| {
+                WidgetError::MalformedInput(format!("`sectors` must be an array of strings: {err}"))
+            })?),
+            None => None,
+        };
+        if let Some(sectors) = &sectors {
+            if sectors.len() != weights.len() {
+                return Err(WidgetError::MalformedInput(format!(
+                    "`sectors` has {} labels for {} weights",
+                    sectors.len(),
+                    weights.len()
+                )));
+            }
+        }
+        let bp = normalize_bp(&weights)?;
+        let (hhi, sector_hhi) = match bp {
+            None => (0, sectors.as_ref().map(|_| 0)),
+            Some(bp) => {
+                let hhi = crate::concentration::hhi(&bp).map_err(|err| {
+                    WidgetError::MalformedInput(format!("invalid normalized weights: {err}"))
+                })?;
+                let sector_hhi = match &sectors {
+                    None => None,
+                    Some(sectors) => {
+                        let mut totals: BTreeMap<&str, i64> = BTreeMap::new();
+                        for (label, &w) in sectors.iter().zip(&bp) {
+                            *totals.entry(label.as_str()).or_insert(0) += w;
+                        }
+                        let aggregated: Vec<i64> = totals.values().copied().collect();
+                        Some(crate::concentration::hhi(&aggregated).map_err(|err| {
+                            WidgetError::MalformedInput(format!("invalid sector totals: {err}"))
+                        })?)
+                    }
+                };
+                (hhi, sector_hhi)
+            }
+        };
+        let mut output = Map::new();
+        output.insert("hhi".to_string(), Value::from(hhi));
+        if let Some(sector_hhi) = sector_hhi {
+            output.insert("sector_hhi".to_string(), Value::from(sector_hhi));
+        }
+        output.insert(
+            "doj_threshold_band".to_string(),
+            Value::from(doj_threshold_band(hhi)),
+        );
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// The rolling-beta widget (W-13/W-14/W-19 base): wraps
+/// [`crate::rolling`].
+///
+/// Input: `{"asset": [number, ...], "benchmark": [number, ...],
+/// "window": integer}`.
+/// Output: `{"beta": [...], "tracking_error": [...],
+/// "information_ratio": [...]}`, one estimate per full window.
+///
+/// Edge policy follows the rolling module: `window` 0, 1, or longer
+/// than the common series length yields empty arrays; unequal series
+/// lengths use the common prefix; a zero denominator yields `0.0`.
+/// JSON cannot carry NaN or infinity, and a non-finite result is
+/// emitted as `null` (NS-23), never a finite substitute.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct RollingBetaWidget;
+
+impl Widget for RollingBetaWidget {
+    fn name(&self) -> &'static str {
+        ROLLING_BETA_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let asset = f64_array(input, "asset")?;
+        let benchmark = f64_array(input, "benchmark")?;
+        let window = input.get("window").and_then(Value::as_u64).ok_or_else(|| {
+            WidgetError::MalformedInput("missing or non-integer `window`".to_string())
+        })?;
+        let window = usize::try_from(window).map_err(|_| {
+            WidgetError::MalformedInput("`window` exceeds the platform size".to_string())
+        })?;
+        let beta = crate::rolling::rolling_beta(&asset, &benchmark, window);
+        let tracking_error = crate::rolling::rolling_tracking_error(&asset, &benchmark, window);
+        let information_ratio =
+            crate::rolling::rolling_information_ratio(&asset, &benchmark, window);
+        let mut output = Map::new();
+        output.insert(
+            "beta".to_string(),
+            Value::Array(beta.into_iter().map(json_number).collect()),
+        );
+        output.insert(
+            "tracking_error".to_string(),
+            Value::Array(tracking_error.into_iter().map(json_number).collect()),
+        );
+        output.insert(
+            "information_ratio".to_string(),
+            Value::Array(information_ratio.into_iter().map(json_number).collect()),
         );
         Ok(WidgetOutput::new(Value::Object(output)))
     }

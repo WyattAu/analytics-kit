@@ -7,11 +7,14 @@
 
 use analytics_kit::fixtures::{Fixture, Reference, Tolerance};
 use analytics_kit::widget::{
-    canonical, DrawdownWidget, Widget, WidgetError, WidgetInput, WidgetOutput, WidgetRegistry,
+    canonical, doj_threshold_band, DrawdownWidget, Widget, WidgetError, WidgetInput, WidgetOutput,
+    WidgetRegistry, DOJ_HIGHLY_CONCENTRATED, DOJ_MODERATELY_CONCENTRATED, DOJ_UNCONCENTRATED,
 };
 use serde_json::{json, Value};
 
 const DRAWDOWN_FIXTURE: &str = include_str!("fixtures/widget-drawdown.json");
+const HHI_FIXTURE: &str = include_str!("fixtures/widget-hhi.json");
+const ROLLING_FIXTURE: &str = include_str!("fixtures/widget-rolling-beta.json");
 
 fn drawdown_fixture() -> Fixture {
     Fixture::from_json_str(DRAWDOWN_FIXTURE).expect("widget fixture envelope")
@@ -57,33 +60,77 @@ fn drawdown_widget_replays_golden_fixture_at_100_percent() {
 }
 
 #[test]
-fn drawdown_widget_fixture_is_harness_recorded() {
-    // The checked-in fixture is a recorded N-02 payload: rebuilding it
-    // through the recorder reproduces the same data block.
-    let raw: Value = serde_json::from_str(DRAWDOWN_FIXTURE).expect("fixture json");
-    let data = &raw["data"];
-    let mut recorder = Fixture::record(
-        data["name"].as_str().expect("name"),
-        Reference::new(
-            data["reference"]["implementation"]
-                .as_str()
-                .expect("implementation"),
-            data["reference"]["version"].as_str().expect("version"),
-        ),
-    )
-    .tolerance(Tolerance::new(
-        data["tolerance"]["atol"].as_f64().expect("atol"),
-        data["tolerance"]["rtol"].as_f64().expect("rtol"),
-    ));
-    for case in data["cases"].as_array().expect("cases") {
-        recorder = recorder.case(
-            case["name"].as_str().expect("case name"),
-            case["input"].clone(),
-            case["expected"].clone(),
-        );
+fn hhi_widget_replays_golden_fixture_at_100_percent() {
+    let fixture = Fixture::from_json_str(HHI_FIXTURE).expect("hhi fixture envelope");
+    let registry = builtin_registry();
+    let report = fixture
+        .replay(|input| {
+            registry
+                .compute("hhi", &WidgetInput::new(input.clone()))
+                .map(WidgetOutput::into_value)
+        })
+        .expect("replay");
+    assert!(
+        report.is_fully_conformant(),
+        "{report}: {:#?}",
+        report.mismatches()
+    );
+    assert_eq!(report.conformance_pct(), 100.0, "{report}");
+    assert_eq!(report.cases(), 9);
+    assert!(report.comparisons() > 0);
+}
+
+#[test]
+fn rolling_beta_widget_replays_golden_fixture_at_100_percent() {
+    let fixture = Fixture::from_json_str(ROLLING_FIXTURE).expect("rolling fixture envelope");
+    let registry = builtin_registry();
+    let report = fixture
+        .replay(|input| {
+            registry
+                .compute("rolling-beta", &WidgetInput::new(input.clone()))
+                .map(WidgetOutput::into_value)
+        })
+        .expect("replay");
+    assert!(
+        report.is_fully_conformant(),
+        "{report}: {:#?}",
+        report.mismatches()
+    );
+    assert_eq!(report.conformance_pct(), 100.0, "{report}");
+    assert_eq!(report.cases(), 6);
+    assert!(report.comparisons() > 0);
+}
+
+#[test]
+fn widget_fixtures_are_harness_recorded() {
+    // Every checked-in widget fixture is a recorded N-02 payload:
+    // rebuilding it through the recorder reproduces the same data block.
+    for text in [DRAWDOWN_FIXTURE, HHI_FIXTURE, ROLLING_FIXTURE] {
+        let raw: Value = serde_json::from_str(text).expect("fixture json");
+        let data = &raw["data"];
+        let mut recorder = Fixture::record(
+            data["name"].as_str().expect("name"),
+            Reference::new(
+                data["reference"]["implementation"]
+                    .as_str()
+                    .expect("implementation"),
+                data["reference"]["version"].as_str().expect("version"),
+            ),
+        )
+        .tolerance(Tolerance::new(
+            data["tolerance"]["atol"].as_f64().expect("atol"),
+            data["tolerance"]["rtol"].as_f64().expect("rtol"),
+        ));
+        for case in data["cases"].as_array().expect("cases") {
+            recorder = recorder.case(
+                case["name"].as_str().expect("case name"),
+                case["input"].clone(),
+                case["expected"].clone(),
+            );
+        }
+        let rebuilt: Value = serde_json::from_str(&recorder.to_json_string()).expect("recorded");
+        assert_eq!(&rebuilt["data"], data);
     }
-    let rebuilt: Value = serde_json::from_str(&recorder.to_json_string()).expect("recorded");
-    assert_eq!(&rebuilt["data"], data);
 }
 
 #[test]
@@ -103,7 +150,7 @@ fn registry_rejects_duplicate_names() {
         .expect_err("duplicate");
     assert_eq!(err, WidgetError::DuplicateName("drawdown".into()));
     // the existing widget is kept, not replaced
-    assert_eq!(registry.names(), vec!["drawdown"]);
+    assert_eq!(registry.names(), vec!["drawdown", "hhi", "rolling-beta"]);
 }
 
 #[test]
@@ -184,4 +231,120 @@ fn registry_serialization_is_deterministic() {
         r#"{"widgets":["drawdown","echo"]}"#
     );
     assert_eq!(forward.to_json_string(), forward.to_json_string());
+}
+
+#[test]
+fn hhi_widget_rejects_malformed_input() {
+    let registry = builtin_registry();
+    for input in [
+        json!({}),
+        json!({"weights": "nope"}),
+        json!({"weights": [1, null]}),
+        json!({"weights": [1.5, 2.5]}),
+        json!({"weights": [-1, 2]}),
+        json!({"weights": [1, 2], "sectors": ["a"]}),
+        json!({"weights": [1, 2], "sectors": [1, 2]}),
+    ] {
+        let err = registry
+            .compute("hhi", &WidgetInput::new(input))
+            .expect_err("malformed");
+        assert!(
+            matches!(err, WidgetError::MalformedInput(_)),
+            "unexpected: {err}"
+        );
+    }
+}
+
+#[test]
+fn rolling_beta_widget_rejects_malformed_input() {
+    let registry = builtin_registry();
+    for input in [
+        json!({}),
+        json!({"asset": [1.0], "benchmark": [1.0]}),
+        json!({"asset": "nope", "benchmark": [1.0], "window": 2}),
+        json!({"asset": [1.0], "benchmark": [1.0], "window": -1}),
+        json!({"asset": [1.0], "benchmark": [1.0], "window": 2.5}),
+        json!({"asset": [1.0, null], "benchmark": [1.0, 2.0], "window": 2}),
+    ] {
+        let err = registry
+            .compute("rolling-beta", &WidgetInput::new(input))
+            .expect_err("malformed");
+        assert!(
+            matches!(err, WidgetError::MalformedInput(_)),
+            "unexpected: {err}"
+        );
+    }
+}
+
+#[test]
+fn hhi_widget_zero_weights_follow_zero_denominator_convention() {
+    let registry = builtin_registry();
+    for input in [json!({"weights": []}), json!({"weights": [0, 0, 0]})] {
+        let output = registry
+            .compute("hhi", &WidgetInput::new(input))
+            .expect("a zero total is defined, never NaN");
+        let value = output.as_value();
+        assert_eq!(value["hhi"], json!(0));
+        assert_eq!(value["doj_threshold_band"], json!(DOJ_UNCONCENTRATED));
+        assert!(value.get("sector_hhi").is_none());
+    }
+    // sectors are still reported for a zero total
+    let output = registry
+        .compute(
+            "hhi",
+            &WidgetInput::new(json!({"weights": [0, 0], "sectors": ["a", "b"]})),
+        )
+        .expect("defined");
+    assert_eq!(output.as_value()["sector_hhi"], json!(0));
+}
+
+#[test]
+fn hhi_widget_doj_band_boundaries() {
+    assert_eq!(doj_threshold_band(0), DOJ_UNCONCENTRATED);
+    assert_eq!(doj_threshold_band(14_999_999), DOJ_UNCONCENTRATED);
+    assert_eq!(doj_threshold_band(15_000_000), DOJ_MODERATELY_CONCENTRATED);
+    assert_eq!(doj_threshold_band(25_000_000), DOJ_MODERATELY_CONCENTRATED);
+    assert_eq!(doj_threshold_band(25_000_001), DOJ_HIGHLY_CONCENTRATED);
+}
+
+#[test]
+fn rolling_beta_widget_window_policy() {
+    let registry = builtin_registry();
+    for window in [0, 1, 10] {
+        let output = registry
+            .compute(
+                "rolling-beta",
+                &WidgetInput::new(json!({
+                    "asset": [0.01, -0.005, 0.02],
+                    "benchmark": [0.008, -0.003, 0.015],
+                    "window": window
+                })),
+            )
+            .expect("defined");
+        for key in ["beta", "tracking_error", "information_ratio"] {
+            assert_eq!(output.as_value()[key], json!([]), "window {window}: {key}");
+        }
+    }
+}
+
+#[test]
+fn rolling_beta_widget_non_finite_results_are_null() {
+    let registry = builtin_registry();
+    // Finite inputs whose active returns overflow: the statistics are
+    // non-finite, and JSON emits them as null (NS-23), never a finite
+    // substitute.
+    let output = registry
+        .compute(
+            "rolling-beta",
+            &WidgetInput::new(json!({
+                "asset": [1e308, 1e308],
+                "benchmark": [-1e308, -1e308],
+                "window": 2
+            })),
+        )
+        .expect("defined");
+    let value = output.as_value();
+    assert_eq!(value["tracking_error"], json!([null]));
+    assert_eq!(value["information_ratio"], json!([null]));
+    assert!(!output.to_json_string().contains("NaN"));
 }

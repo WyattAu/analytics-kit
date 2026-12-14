@@ -1,0 +1,158 @@
+{
+ "data": {
+  "cases": [
+   {
+    "expected": {
+     "doj_threshold_band": "highly_concentrated",
+     "hhi": 46000000
+    },
+    "input": {
+     "weights": [
+      6000,
+      3000,
+      1000
+     ]
+    },
+    "name": "concentrated"
+   },
+   {
+    "expected": {
+     "doj_threshold_band": "unconcentrated",
+     "hhi": 10000000
+    },
+    "input": {
+     "weights": [
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000
+     ]
+    },
+    "name": "equal-ten"
+   },
+   {
+    "expected": {
+     "doj_threshold_band": "moderately_concentrated",
+     "hhi": 20000000
+    },
+    "input": {
+     "weights": [
+      3000,
+      2000,
+      2000,
+      1000,
+      1000,
+      1000
+     ]
+    },
+    "name": "moderate"
+   },
+   {
+    "expected": {
+     "doj_threshold_band": "moderately_concentrated",
+     "hhi": 25000000
+    },
+    "input": {
+     "weights": [
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "name": "boundary-moderate"
+   },
+   {
+    "expected": {
+     "doj_threshold_band": "highly_concentrated",
+     "hhi": 38887778
+    },
+    "input": {
+     "weights": [
+      1,
+      2,
+      3
+     ]
+    },
+    "name": "normalized"
+   },
+   {
+    "expected": {
+     "doj_threshold_band": "highly_concentrated",
+     "hhi": 100000000
+    },
+    "input": {
+     "weights": [
+      100,
+      0,
+      0
+     ]
+    },
+    "name": "monopoly"
+   },
+   {
+    "expected": {
+     "doj_threshold_band": "highly_concentrated",
+     "hhi": 38000000,
+     "sector_hhi": 68000000
+    },
+    "input": {
+     "sectors": [
+      "tech",
+      "tech",
+      "energy"
+     ],
+     "weights": [
+      5000,
+      3000,
+      2000
+     ]
+    },
+    "name": "sectors"
+   },
+   {
+    "expected": {
+     "doj_threshold_band": "unconcentrated",
+     "hhi": 0
+    },
+    "input": {
+     "weights": [
+      0,
+      0,
+      0
+     ]
+    },
+    "name": "all-zero"
+   },
+   {
+    "expected": {
+     "doj_threshold_band": "unconcentrated",
+     "hhi": 0
+    },
+    "input": {
+     "weights": []
+    },
+    "name": "empty"
+   }
+  ],
+  "name": "widget-hhi",
+  "reference": {
+   "implementation": "python-reference",
+   "version": "1"
+  },
+  "tolerance": {
+   "atol": 0.0,
+   "rtol": 0.0
+  }
+ },
+ "fmt": "estate.data",
+ "kind": "quant.fixture.v1",
+ "updated_at": "2026-12-14T00:00:00Z",
+ "ver": 1
+}
