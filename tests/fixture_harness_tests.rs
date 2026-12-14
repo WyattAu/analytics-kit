@@ -142,6 +142,28 @@ fn cornish_fisher_fixture_reports_100_percent() {
 }
 
 #[test]
+fn omega_surface_fixture_reports_100_percent() {
+    let raw = fixture_json("omega-surface.json");
+    let fx = Fixture::from_value(&raw).expect("envelope");
+    let cases = raw["data"]["cases"].as_array().expect("cases").len();
+    let report = fx
+        .replay(|input| {
+            let returns: Vec<f64> =
+                serde_json::from_value(input["returns"].clone()).expect("returns");
+            let thresholds: Vec<f64> =
+                serde_json::from_value(input["thresholds"].clone()).expect("thresholds");
+            let pairs: Vec<Value> = analytics_kit::omega_surface(&returns, &thresholds)
+                .into_iter()
+                .map(|(t, v)| json!([t, v]))
+                .collect();
+            Ok::<Value, std::convert::Infallible>(json!({ "omega": pairs }))
+        })
+        .expect("replay");
+    assert_eq!(report.cases(), cases);
+    assert_fully_conformant(&report);
+}
+
+#[test]
 fn replay_reports_divergence_with_paths_and_rate() {
     let fx = Fixture::record("broken", Reference::new("hand", "1"))
         .case("case-a", json!({"x": 1}), json!({"y": [1.0, 2.0]}))

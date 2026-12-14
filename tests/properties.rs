@@ -1,6 +1,6 @@
 //! N-03 property-suite scaffold: the reusable contract for analytics
-//! functions, with its first four consumers (drawdown, HHI, rolling
-//! beta, Cornish-Fisher VaR).
+//! functions, with its first five consumers (drawdown, HHI, rolling
+//! beta, Cornish-Fisher VaR, omega surface).
 //!
 //! ## Scaffold contract
 //!
@@ -20,7 +20,7 @@
 //!
 //! Scale invariance is a per-function claim, not part of the macro: a
 //! consumer that claims it writes a property beside its enrollment with
-//! the documented combined tolerance (NS-20). The four consumers:
+//! the documented combined tolerance (NS-20). The five consumers:
 //!
 //! - **drawdown**: scale invariant under a positive price rescale
 //!   (fractions are ratios).
@@ -35,6 +35,11 @@
 //! - **Cornish-Fisher VaR/ES**: scale invariant under a positive
 //!   return rescale for series whose shape is numerically determined
 //!   (dispersion above the rounding floor).
+//! - **omega surface**: scale invariant under a power-of-two rescale of
+//!   both the sample and the threshold (exact in IEEE 754); monotone
+//!   non-increasing in the threshold; and zero-denominator resilient
+//!   (L-1: an all-gains sample saturates at the documented finite
+//!   value, never `+infinity`).
 //!
 //! `tests/property_tests.rs` keeps the per-function invariant suite
 //! (bounds, signs, lengths); this file is the general contract.
@@ -43,6 +48,7 @@ use proptest::prelude::*;
 
 use analytics_kit::concentration::{hhi, ConcentrationError};
 use analytics_kit::drawdown::{analyze, Drawdown};
+use analytics_kit::omega::{omega, omega_surface, OMEGA_SATURATED};
 use analytics_kit::rolling::rolling_beta;
 use analytics_kit::tail::{cornish_fisher_var, CornishFisherVar, VarResult};
 
@@ -235,6 +241,23 @@ analytics_properties!(
     observe: |out: &VarResult<CornishFisherVar>| tail_observe(out),
 );
 
+// Consumer 5: omega surface. Well formed: a non-empty finite sample and
+// finite thresholds. Every value is then finite: the saturation policy
+// refuses an infinity from an all-gains sample (L-1), and no NaN can
+// arise without a NaN input.
+analytics_properties!(
+    omega_contract,
+    input: (f64_series(), f64_series()),
+    well_formed: |input: &(Vec<f64>, Vec<f64>)| {
+        let (returns, thresholds) = input;
+        !returns.is_empty() && bounded(returns) && bounded(thresholds)
+    },
+    call: |(returns, thresholds): (Vec<f64>, Vec<f64>)| omega_surface(&returns, &thresholds),
+    observe: |surface: &Vec<(f64, f64)>| {
+        surface.iter().flat_map(|&(t, v)| [t, v]).collect::<Vec<_>>()
+    },
+);
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(256))]
 
@@ -307,5 +330,59 @@ proptest! {
                 "{s} vs {expected} (k {k})"
             );
         }
+    }
+
+    // Omega is non-increasing in the threshold: the gain sum only
+    // shrinks and the loss sum only grows, and every IEEE operation
+    // involved (subtraction, max, addition, division, the saturation
+    // clamp) is monotone. The assertion is therefore exact.
+    #[test]
+    fn omega_is_non_increasing_in_the_threshold(
+        returns in prop::collection::vec(-FINITE_BOUND..FINITE_BOUND, 1..40),
+        base in -FINITE_BOUND..FINITE_BOUND,
+        step in 0.0..10.0f64,
+    ) {
+        let thresholds: Vec<f64> = (0..11).map(|i| base + step * i as f64).collect();
+        let surface = omega_surface(&returns, &thresholds);
+        prop_assert_eq!(surface.len(), thresholds.len());
+        for pair in surface.windows(2) {
+            prop_assert!(
+                pair[1].1 <= pair[0].1,
+                "omega rose from {:?} to {:?}",
+                pair[0],
+                pair[1]
+            );
+        }
+    }
+
+    // Power-of-two rescale of both the sample and the threshold leaves
+    // omega unchanged: every product, difference, sum and quotient is
+    // an exact power-of-two rescale, so the assertion is bit-exact
+    // (NS-19).
+    #[test]
+    fn omega_scales_exactly_with_power_of_two(
+        returns in prop::collection::vec(-FINITE_BOUND..FINITE_BOUND, 1..40),
+        threshold in -FINITE_BOUND..FINITE_BOUND,
+        k in prop::sample::select(vec![2.0f64, 4.0, 8.0]),
+    ) {
+        let scaled: Vec<f64> = returns.iter().map(|r| r * k).collect();
+        prop_assert_eq!(omega(&returns, threshold), omega(&scaled, k * threshold));
+    }
+
+    // Zero-denominator resilience (L-1): a finite non-empty sample
+    // always yields a finite value, never an infinity. An all-gains
+    // sample returns the documented saturation and an all-losses
+    // sample returns 0.
+    #[test]
+    fn omega_zero_denominator_resilience(
+        returns in prop::collection::vec(-FINITE_BOUND..FINITE_BOUND, 1..40),
+        threshold in -FINITE_BOUND..FINITE_BOUND,
+    ) {
+        let out = omega(&returns, threshold);
+        prop_assert!(out.is_finite(), "finite input produced {out}");
+        let all_gains: Vec<f64> = returns.iter().map(|r| threshold + 1.0 + r.abs()).collect();
+        prop_assert_eq!(omega(&all_gains, threshold), OMEGA_SATURATED);
+        let all_losses: Vec<f64> = returns.iter().map(|r| threshold - 1.0 - r.abs()).collect();
+        prop_assert_eq!(omega(&all_losses, threshold), 0.0);
     }
 }

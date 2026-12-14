@@ -1,6 +1,5 @@
 //! Tail-risk analytics (A-05): Cornish-Fisher expansion VaR and expected
-//! shortfall, the inverse standard-normal quantile (Acklam), and the
-//! omega ratio surface (A-06).
+//! shortfall, and the inverse standard-normal quantile (Acklam).
 //!
 //! ## Cornish-Fisher VaR
 //!
@@ -72,8 +71,6 @@
 //! kurtosis of 9 at 99%), and the ES quadrature is fourth-order with a
 //! step of ~`0.012`. `TAIL_ATOL` covers the amplified `z_cf` error;
 //! `TAIL_RTOL` covers the relative rounding of the moments.
-
-use alloc::vec::Vec;
 
 /// Minimum observations for the shape moments: skewness needs three
 /// points and excess kurtosis four. Below four the shape is not
@@ -300,38 +297,6 @@ pub fn cornish_fisher_var(returns: &[f64], confidence: f64) -> VarResult<Cornish
         var: -(mean + sigma * z_cf),
         es: -(mean + sigma * es_z),
     })
-}
-
-/// Omega ratio (A-06): gains over losses relative to a threshold.
-///
-/// `sum(max(R - t, 0)) / sum(max(t - R, 0))`. Infinity when no
-/// observation falls below the threshold (losses vanish).
-#[must_use]
-pub fn omega_ratio(returns: &[f64], threshold: f64) -> f64 {
-    let mut gains = 0.0;
-    let mut losses = 0.0;
-    for &x in returns {
-        if x > threshold {
-            gains += x - threshold;
-        } else {
-            losses += threshold - x;
-        }
-    }
-    if losses == 0.0 {
-        f64::INFINITY
-    } else {
-        gains / losses
-    }
-}
-
-/// Omega across a grid of thresholds (the "surface"). Thresholds at
-/// or below the sample minimum produce `INFINITY` points.
-#[must_use]
-pub fn omega_surface(returns: &[f64], thresholds: &[f64]) -> Vec<f64> {
-    thresholds
-        .iter()
-        .map(|&t| omega_ratio(returns, t))
-        .collect()
 }
 
 #[cfg(test)]

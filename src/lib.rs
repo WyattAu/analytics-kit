@@ -121,6 +121,7 @@ pub mod factor_regression;
 pub mod frontier;
 pub mod linalg;
 pub mod momentum;
+pub mod omega;
 pub mod overlap;
 pub mod rolling;
 pub mod stress;
@@ -132,9 +133,10 @@ pub mod tail;
 #[cfg(feature = "json")]
 pub mod fixtures;
 
-// omega analytics live in the tail module (threshold-based); re-exported
-// at the crate root for the documented paths.
-pub use tail::{omega_ratio, omega_surface, probit};
+// Threshold-based analytics are re-exported at the crate root for the
+// documented paths: the omega surface (A-06) and the normal quantile.
+pub use omega::{omega, omega_surface};
+pub use tail::probit;
 
 /// Concentration analytics.
 pub mod concentration {
