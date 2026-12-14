@@ -287,7 +287,7 @@ fn style_box_places_terciles() {
             )
         })
         .collect();
-    let cells = stylebox::style_cells(&loadings);
+    let cells = stylebox::style_cells(&loadings).expect("fixture loadings are finite");
     let expected = fx["data"]["expected_cells"].as_array().unwrap();
     for (i, e) in expected.iter().enumerate() {
         assert_eq!(

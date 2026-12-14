@@ -44,5 +44,9 @@ harness = false
 name = "omega"
 harness = false
 
+[[bench]]
+name = "stylebox"
+harness = false
+
 [package.metadata.docs.rs]
 all-features = true

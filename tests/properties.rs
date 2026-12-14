@@ -51,6 +51,10 @@ use analytics_kit::concentration::{hhi, ConcentrationError};
 use analytics_kit::drawdown::{analyze, Drawdown};
 use analytics_kit::omega::{omega, omega_surface, OMEGA_SATURATED};
 use analytics_kit::rolling::rolling_beta;
+use analytics_kit::stylebox::{
+    classify, classify_with_threshold, style_cells, style_score, stylebox_from_loadings, Loadings,
+    StyleScore,
+};
 use analytics_kit::tail::{cornish_fisher_var, CornishFisherVar, VarResult};
 
 /// Bound on well-formed f64 observations: large enough to exercise
@@ -385,5 +389,169 @@ proptest! {
         prop_assert_eq!(omega(&all_gains, threshold), OMEGA_SATURATED);
         let all_losses: Vec<f64> = returns.iter().map(|r| threshold - 1.0 - r.abs()).collect();
         prop_assert_eq!(omega(&all_losses, threshold), 0.0);
+    }
+
+    // A-07: arbitrary f64 loadings (NaN, infinities, any arity) must not
+    // panic; non-finite ones must be rejected, never classified (NS-23).
+    #[test]
+    fn stylebox_never_panics_and_rejects_non_finite(
+        loadings in f64_series(),
+        pairs in prop::collection::vec(
+            (prop::num::f64::ANY, prop::num::f64::ANY),
+            0..40,
+        ),
+    ) {
+        let out = stylebox_from_loadings(&loadings);
+        let any_non_finite = loadings.iter().any(|x| !x.is_finite());
+        let arity_ok = loadings.len() == analytics_kit::stylebox::LOADING_ARITY;
+        if any_non_finite || !arity_ok {
+            prop_assert!(out.is_err(), "accepted {:?}", loadings);
+        } else {
+            prop_assert!(out.is_ok(), "rejected finite {:?}", loadings);
+        }
+        let cells = style_cells(&pairs);
+        if pairs.iter().any(|&(s, h)| !s.is_finite() || !h.is_finite()) {
+            prop_assert!(cells.is_err());
+        } else {
+            prop_assert_eq!(cells.expect("finite").len(), pairs.len());
+        }
+    }
+
+    // The set placement is permutation-equivariant: permuting the fund
+    // set permutes the cells and changes none of them.
+    #[test]
+    fn style_cells_is_permutation_equivariant(
+        pairs in prop::collection::vec(
+            (-FINITE_BOUND..FINITE_BOUND, -FINITE_BOUND..FINITE_BOUND),
+            0..40,
+        ),
+        keys in prop::collection::vec(prop::num::u32::ANY, 0..40),
+    ) {
+        let n = pairs.len().min(keys.len());
+        let pairs = &pairs[..n];
+        let mut order: Vec<usize> = (0..n).collect();
+        order.sort_by_key(|&i| keys[i]);
+        let permuted: Vec<(f64, f64)> = order.iter().map(|&i| pairs[i]).collect();
+        let base = style_cells(pairs).expect("finite");
+        let reordered = style_cells(&permuted).expect("finite");
+        for (j, &i) in order.iter().enumerate() {
+            prop_assert_eq!(reordered[j], base[i]);
+        }
+    }
+
+    // Threshold monotonicity: raising the HML loading never moves the
+    // value bucket toward Growth (Growth = 2 is the low end).
+    #[test]
+    fn stylebox_value_axis_never_moves_toward_growth(
+        market in -FINITE_BOUND..FINITE_BOUND,
+        size in -FINITE_BOUND..FINITE_BOUND,
+        a in -FINITE_BOUND..FINITE_BOUND,
+        b in -FINITE_BOUND..FINITE_BOUND,
+        threshold in 0.0..1.0f64,
+    ) {
+        let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+        let lo_box = classify_with_threshold(&Loadings::new(market, size, lo).expect("finite"), threshold)
+            .expect("valid threshold");
+        let hi_box = classify_with_threshold(&Loadings::new(market, size, hi).expect("finite"), threshold)
+            .expect("valid threshold");
+        prop_assert!(
+            hi_box.style.bucket() <= lo_box.style.bucket(),
+            "HML {} -> {} moved {:?} -> {:?}",
+            lo, hi, lo_box.style, hi_box.style
+        );
+    }
+
+    // Same on the size axis: raising the SMB loading never moves the
+    // size bucket toward Large (Large = 2 is the low end).
+    #[test]
+    fn stylebox_size_axis_never_moves_toward_large(
+        market in -FINITE_BOUND..FINITE_BOUND,
+        value in -FINITE_BOUND..FINITE_BOUND,
+        a in -FINITE_BOUND..FINITE_BOUND,
+        b in -FINITE_BOUND..FINITE_BOUND,
+        threshold in 0.0..1.0f64,
+    ) {
+        let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+        let lo_box = classify_with_threshold(&Loadings::new(market, lo, value).expect("finite"), threshold)
+            .expect("valid threshold");
+        let hi_box = classify_with_threshold(&Loadings::new(market, hi, value).expect("finite"), threshold)
+            .expect("valid threshold");
+        prop_assert!(
+            hi_box.size.bucket() <= lo_box.size.bucket(),
+            "SMB {} -> {} moved {:?} -> {:?}",
+            lo, hi, lo_box.size, hi_box.size
+        );
+    }
+
+    // The score is a total order: antisymmetric, transitive, and
+    // `Equal` exactly on bit-identical axes (total_cmp semantics).
+    #[test]
+    fn style_score_is_a_total_order(
+        triples in prop::collection::vec(
+            (-FINITE_BOUND..FINITE_BOUND, -FINITE_BOUND..FINITE_BOUND, -FINITE_BOUND..FINITE_BOUND),
+            1..8,
+        ),
+    ) {
+        let scores: Vec<StyleScore> = triples
+            .iter()
+            .map(|&(m, s, v)| style_score(&Loadings::new(m, s, v).expect("finite")))
+            .collect();
+        for a in &scores {
+            prop_assert_eq!(a.cmp(a), core::cmp::Ordering::Equal);
+            for b in &scores {
+                prop_assert_eq!(a.cmp(b), b.cmp(a).reverse());
+                prop_assert_eq!(a.partial_cmp(b), Some(a.cmp(b)));
+                if a.cmp(b) == core::cmp::Ordering::Equal {
+                    prop_assert_eq!(a.size.to_bits(), b.size.to_bits());
+                    prop_assert_eq!(a.value.to_bits(), b.value.to_bits());
+                }
+            }
+        }
+        for a in &scores {
+            for b in &scores {
+                for c in &scores {
+                    if a.cmp(b) != core::cmp::Ordering::Greater
+                        && b.cmp(c) != core::cmp::Ordering::Greater
+                    {
+                        prop_assert!(a.cmp(c) != core::cmp::Ordering::Greater);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Determinism through the canonical JSON serializer: the same loadings
+// twice produce byte-identical canonical output.
+#[cfg(feature = "json")]
+mod canonical_determinism {
+    use super::*;
+    use analytics_kit::widget::canonical;
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(256))]
+
+        #[test]
+        fn stylebox_is_deterministic_and_canonical(
+            market in -FINITE_BOUND..FINITE_BOUND,
+            size in -FINITE_BOUND..FINITE_BOUND,
+            value in -FINITE_BOUND..FINITE_BOUND,
+        ) {
+            let loadings = Loadings::new(market, size, value).expect("finite");
+            let first = classify(&loadings);
+            let second = classify(&loadings);
+            prop_assert_eq!(first, second);
+            let bytes = |b: analytics_kit::stylebox::StyleBox| {
+                let value = serde_json::json!({
+                    "cell": b.cell(),
+                    "name": b.name(),
+                    "size": b.size.label(),
+                    "style": b.style.label(),
+                });
+                serde_json::to_string(&canonical(&value)).expect("serialize")
+            };
+            prop_assert_eq!(bytes(first), bytes(second));
+            prop_assert_eq!(style_score(&loadings), style_score(&loadings));
+        }
     }
 }

@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use analytics_kit::fixtures::{
     ConformanceReport, Fixture, FixtureError, Outcome, Reference, Tolerance,
 };
+use analytics_kit::stylebox::Loadings;
 use proptest::prelude::*;
 use serde_json::{json, Value};
 
@@ -160,6 +161,35 @@ fn omega_surface_fixture_reports_100_percent() {
         })
         .expect("replay");
     assert_eq!(report.cases(), cases);
+    assert_fully_conformant(&report);
+}
+
+#[test]
+fn stylebox_loadings_fixture_reports_100_percent() {
+    let raw = fixture_json("style-box-loadings.json");
+    let fx = Fixture::from_value(&raw).expect("envelope");
+    let cases = raw["data"]["cases"].as_array().expect("cases").len();
+    let report = fx
+        .replay(|input| {
+            let loadings = Loadings::from_slice(&[
+                input["market"].as_f64().expect("market"),
+                input["size"].as_f64().expect("size"),
+                input["value"].as_f64().expect("value"),
+            ])
+            .map_err(|e| format!("{e}"))?;
+            let cell = analytics_kit::stylebox::classify(&loadings);
+            let score = analytics_kit::stylebox::style_score(&loadings);
+            Ok::<Value, String>(json!({
+                "size": cell.size.label(),
+                "style": cell.style.label(),
+                "size_score": score.size,
+                "value_score": score.value,
+            }))
+        })
+        .expect("replay");
+    assert_eq!(report.cases(), cases);
+    // 4 leaves per case: two labels, two scores
+    assert_eq!(report.comparisons(), cases * 4);
     assert_fully_conformant(&report);
 }
 
