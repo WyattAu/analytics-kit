@@ -56,5 +56,9 @@ harness = false
 name = "frontier"
 harness = false
 
+[[bench]]
+name = "overlap"
+harness = false
+
 [package.metadata.docs.rs]
 all-features = true
