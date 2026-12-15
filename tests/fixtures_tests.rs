@@ -35,6 +35,47 @@ fn rows_from(fx: &serde_json::Value) -> Vec<RegressionRow> {
 }
 
 #[test]
+fn overlap_matrix_replays_golden_fixture() {
+    // N-02 harness path: the matrices in overlap-matrix.json come from
+    // examples/overlap_reference.py (an independent implementation,
+    // NS-27) over a subset of the real 89-ETF universe.
+    use analytics_kit::fixtures::Fixture as HarnessFixture;
+    let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    p.push("tests/fixtures/overlap-matrix.json");
+    let fx = HarnessFixture::from_json_str(&std::fs::read_to_string(p).expect("fixture"))
+        .expect("envelope");
+    let report = fx
+        .replay(|input| {
+            let portfolios: Vec<overlap::Holdings> = input["portfolios"]
+                .as_array()
+                .expect("portfolios array")
+                .iter()
+                .map(|p| {
+                    p["holdings"]
+                        .as_object()
+                        .expect("holdings object")
+                        .iter()
+                        .map(|(t, w)| (t.clone(), w.as_f64().expect("weight")))
+                        .collect()
+                })
+                .collect();
+            let weighted = overlap::overlap_matrix(&portfolios)?;
+            let jac = overlap::jaccard_matrix(&portfolios)?;
+            Ok::<serde_json::Value, overlap::OverlapError>(json!({
+                "weighted": weighted.as_slice(),
+                "jaccard": jac.as_slice(),
+            }))
+        })
+        .expect("replay");
+    assert!(
+        report.is_fully_conformant(),
+        "{report}: {:#?}",
+        report.mismatches()
+    );
+    assert!(report.cases() >= 5, "{report}");
+}
+
+#[test]
 fn drawdown_matches_golden_fixture() {
     let fx = fixture("drawdown-basic.json");
     let prices: Vec<f64> = fx["data"]["input_prices"]
@@ -315,8 +356,11 @@ fn overlap_matches_golden_fixture_spy_qqq() {
     };
     let a = to_map(&fx["data"]["holdings_a"]);
     let b = to_map(&fx["data"]["holdings_b"]);
+    let a_set: std::collections::BTreeSet<String> = a.keys().cloned().collect();
+    let b_set: std::collections::BTreeSet<String> = b.keys().cloned().collect();
     assert!(
-        (overlap::jaccard(&a, &b) - fx["data"]["expected_jaccard"].as_f64().unwrap()).abs() < 1e-12
+        (overlap::jaccard(&a_set, &b_set) - fx["data"]["expected_jaccard"].as_f64().unwrap()).abs()
+            < 1e-12
     );
     assert!(
         (overlap::weighted_overlap(&a, &b)

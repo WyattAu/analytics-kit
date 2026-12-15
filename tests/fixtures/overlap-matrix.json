@@ -1,0 +1,551 @@
+{
+  "fmt": "estate.data",
+  "ver": 1,
+  "kind": "quant.fixture.v1",
+  "updated_at": "2026-12-15T00:00:00Z",
+  "data": {
+    "name": "overlap-matrix",
+    "reference": {
+      "implementation": "python",
+      "version": "3.14.10 (stdlib-only overlap reference)"
+    },
+    "tolerance": {
+      "atol": 1e-12,
+      "rtol": 1e-12
+    },
+    "cases": [
+      {
+        "name": "etf-subset-8",
+        "input": {
+          "portfolios": [
+            {
+              "name": "SPY",
+              "holdings": {
+                "AAPL": 7.1,
+                "AMZN": 3.8,
+                "AVGO": 1.8,
+                "BRK.B": 2.0,
+                "GOOGL": 2.1,
+                "LLY": 1.5,
+                "META": 2.6,
+                "MSFT": 6.8,
+                "NVDA": 5.9,
+                "TSLA": 1.4
+              }
+            },
+            {
+              "name": "QQQ",
+              "holdings": {
+                "AAPL": 8.5,
+                "AMZN": 5.1,
+                "AVGO": 3.8,
+                "COST": 2.4,
+                "GOOGL": 3.2,
+                "META": 4.2,
+                "MSFT": 7.8,
+                "NFLX": 2.1,
+                "NVDA": 9.2,
+                "TSLA": 3.5
+              }
+            },
+            {
+              "name": "IWM",
+              "holdings": {
+                "ARCB": 0.3,
+                "CALX": 0.3,
+                "CARG": 0.5,
+                "CW": 0.4,
+                "ENS": 0.3,
+                "KLIC": 0.3,
+                "MSTR": 0.7,
+                "POWL": 0.4,
+                "SMCI": 0.8,
+                "UFPT": 0.3
+              }
+            },
+            {
+              "name": "EFA",
+              "holdings": {
+                "ASML": 2.2,
+                "AZN": 1.1,
+                "MC": 1.9,
+                "NVO": 2.8,
+                "Nestle": 1.0,
+                "ROCHE": 0.9,
+                "SAP": 1.5,
+                "SHEL": 1.9,
+                "TMO": 0.8
+              }
+            },
+            {
+              "name": "EEM",
+              "holdings": {
+                "BABA": 2.6,
+                "HDFCBANK": 0.6,
+                "ICBC": 1.0,
+                "PDD": 1.1,
+                "PETROBRAS": 0.7,
+                "RELIANCE": 1.6,
+                "SAMSUNG": 1.4,
+                "TCEHY": 2.3,
+                "TSM": 5.5,
+                "VALE": 0.8
+              }
+            },
+            {
+              "name": "AGG",
+              "holdings": {
+                "CORP": 2.6,
+                "MBS": 6.2,
+                "UST": 14.3
+              }
+            },
+            {
+              "name": "GLD",
+              "holdings": {
+                "GLD": 100.0
+              }
+            },
+            {
+              "name": "XLK",
+              "holdings": {
+                "AAPL": 22.5,
+                "ACN": 1.2,
+                "ADBE": 2.1,
+                "AMD": 3.2,
+                "AVGO": 5.5,
+                "CRM": 2.8,
+                "CSCO": 1.8,
+                "MSFT": 21.8,
+                "NVDA": 18.2,
+                "ORCL": 1.5
+              }
+            }
+          ]
+        },
+        "expected": {
+          "jaccard": [
+            [
+              1.0,
+              0.6666666666666666,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.25
+            ],
+            [
+              0.6666666666666666,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.25
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.25,
+              0.25,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "weighted": [
+            [
+              1.0,
+              0.8240045897877224,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0.6171428571428571
+            ],
+            [
+              0.8240045897877224,
+              1.0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0.5802864061705881
+            ],
+            [
+              0,
+              0,
+              1.0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              1.0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1.0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1.0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1.0,
+              0
+            ],
+            [
+              0.6171428571428571,
+              0.5802864061705881,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1.0
+            ]
+          ]
+        }
+      },
+      {
+        "name": "etf-subset-4-cross-asset",
+        "input": {
+          "portfolios": [
+            {
+              "name": "IWM",
+              "holdings": {
+                "ARCB": 0.3,
+                "CALX": 0.3,
+                "CARG": 0.5,
+                "CW": 0.4,
+                "ENS": 0.3,
+                "KLIC": 0.3,
+                "MSTR": 0.7,
+                "POWL": 0.4,
+                "SMCI": 0.8,
+                "UFPT": 0.3
+              }
+            },
+            {
+              "name": "EFA",
+              "holdings": {
+                "ASML": 2.2,
+                "AZN": 1.1,
+                "MC": 1.9,
+                "NVO": 2.8,
+                "Nestle": 1.0,
+                "ROCHE": 0.9,
+                "SAP": 1.5,
+                "SHEL": 1.9,
+                "TMO": 0.8
+              }
+            },
+            {
+              "name": "EEM",
+              "holdings": {
+                "BABA": 2.6,
+                "HDFCBANK": 0.6,
+                "ICBC": 1.0,
+                "PDD": 1.1,
+                "PETROBRAS": 0.7,
+                "RELIANCE": 1.6,
+                "SAMSUNG": 1.4,
+                "TCEHY": 2.3,
+                "TSM": 5.5,
+                "VALE": 0.8
+              }
+            },
+            {
+              "name": "AGG",
+              "holdings": {
+                "CORP": 2.6,
+                "MBS": 6.2,
+                "UST": 14.3
+              }
+            }
+          ]
+        },
+        "expected": {
+          "jaccard": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "weighted": [
+            [
+              1.0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1.0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              1.0
+            ]
+          ]
+        }
+      },
+      {
+        "name": "identical-pair",
+        "input": {
+          "portfolios": [
+            {
+              "name": "SPY",
+              "holdings": {
+                "AAPL": 7.1,
+                "AMZN": 3.8,
+                "AVGO": 1.8,
+                "BRK.B": 2.0,
+                "GOOGL": 2.1,
+                "LLY": 1.5,
+                "META": 2.6,
+                "MSFT": 6.8,
+                "NVDA": 5.9,
+                "TSLA": 1.4
+              }
+            },
+            {
+              "name": "SPY-again",
+              "holdings": {
+                "AAPL": 7.1,
+                "AMZN": 3.8,
+                "AVGO": 1.8,
+                "BRK.B": 2.0,
+                "GOOGL": 2.1,
+                "LLY": 1.5,
+                "META": 2.6,
+                "MSFT": 6.8,
+                "NVDA": 5.9,
+                "TSLA": 1.4
+              }
+            }
+          ]
+        },
+        "expected": {
+          "jaccard": [
+            [
+              1.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0
+            ]
+          ],
+          "weighted": [
+            [
+              1.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0
+            ]
+          ]
+        }
+      },
+      {
+        "name": "single-portfolio",
+        "input": {
+          "portfolios": [
+            {
+              "name": "GLD",
+              "holdings": {
+                "GLD": 100.0
+              }
+            }
+          ]
+        },
+        "expected": {
+          "jaccard": [
+            [
+              1.0
+            ]
+          ],
+          "weighted": [
+            [
+              1.0
+            ]
+          ]
+        }
+      },
+      {
+        "name": "unit-invariance-percent-vs-fraction",
+        "input": {
+          "portfolios": [
+            {
+              "name": "SPY-percent",
+              "holdings": {
+                "AAPL": 7.1,
+                "AMZN": 3.8,
+                "AVGO": 1.8,
+                "BRK.B": 2.0,
+                "GOOGL": 2.1,
+                "LLY": 1.5,
+                "META": 2.6,
+                "MSFT": 6.8,
+                "NVDA": 5.9,
+                "TSLA": 1.4
+              }
+            },
+            {
+              "name": "SPY-fraction",
+              "holdings": {
+                "AAPL": 0.071,
+                "AMZN": 0.038,
+                "AVGO": 0.018000000000000002,
+                "BRK.B": 0.02,
+                "GOOGL": 0.021,
+                "LLY": 0.015,
+                "META": 0.026000000000000002,
+                "MSFT": 0.068,
+                "NVDA": 0.059000000000000004,
+                "TSLA": 0.013999999999999999
+              }
+            }
+          ]
+        },
+        "expected": {
+          "jaccard": [
+            [
+              1.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0
+            ]
+          ],
+          "weighted": [
+            [
+              1.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0
+            ]
+          ]
+        }
+      }
+    ]
+  }
+}
