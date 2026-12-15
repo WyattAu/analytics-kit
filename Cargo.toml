@@ -52,5 +52,9 @@ harness = false
 name = "attribution"
 harness = false
 
+[[bench]]
+name = "frontier"
+harness = false
+
 [package.metadata.docs.rs]
 all-features = true

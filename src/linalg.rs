@@ -27,10 +27,18 @@ pub fn solve(a: &mut [Vec<f64>], b: &mut [f64]) -> Option<Vec<f64>> {
         }
         a.swap(i, piv);
         b.swap(i, piv);
+        // normalize the pivot row first: the elimination below subtracts
+        // multiples of it, so the right-hand side is the solution only
+        // once a[i][i] == 1 (the missing normalization was a real bug,
+        // same class as the invert one).
         let pv = a[i][i];
+        for cell in &mut a[i][i..] {
+            *cell /= pv;
+        }
+        b[i] /= pv;
         for r in 0..k {
             if r != i && a[r][i] != 0.0 {
-                let f = a[r][i] / pv;
+                let f = a[r][i];
                 for c in i..k {
                     a[r][c] -= f * a[i][c];
                 }
@@ -107,4 +115,55 @@ pub fn dot_mat(v: &[f64], m: &[Vec<f64>]) -> Vec<f64> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn spd() -> Vec<Vec<f64>> {
+        vec![
+            vec![4.0, 1.0, 0.5],
+            vec![1.0, 3.0, 0.25],
+            vec![0.5, 0.25, 2.0],
+        ]
+    }
+
+    #[test]
+    fn solve_returns_the_actual_solution() {
+        // 2x2 with an exact rational solution: x = [1/11, 7/11].
+        let mut a = vec![vec![4.0, 1.0], vec![1.0, 3.0]];
+        let mut b = vec![1.0, 2.0];
+        let x = solve(&mut a, &mut b).expect("nonsingular");
+        assert!((x[0] - 1.0 / 11.0).abs() < 1e-15, "{x:?}");
+        assert!((x[1] - 7.0 / 11.0).abs() < 1e-15, "{x:?}");
+    }
+
+    #[test]
+    fn solve_residual_is_small() {
+        let a0 = spd();
+        let b0 = vec![1.0, 2.0, 3.0];
+        let mut a = a0.clone();
+        let mut b = b0.clone();
+        let x = solve(&mut a, &mut b).expect("nonsingular");
+        for (i, row) in a0.iter().enumerate() {
+            let residual: f64 = row.iter().zip(&x).map(|(aij, xj)| aij * xj).sum::<f64>() - b0[i];
+            assert!(residual.abs() < 1e-12, "row {i}: {residual}");
+        }
+    }
+
+    #[test]
+    fn solve_agrees_with_invert_times_b() {
+        // Oracle-first: two independent formulations of the same answer.
+        let a0 = spd();
+        let b0 = vec![0.25, -1.5, 4.0];
+        let mut a = a0.clone();
+        let mut b = b0.clone();
+        let x = solve(&mut a, &mut b).expect("nonsingular");
+        let inv = invert(&a0).expect("nonsingular");
+        let expected = dot_mat(&b0, &inv);
+        for (s, e) in x.iter().zip(&expected) {
+            assert!((s - e).abs() < 1e-12, "{s} vs {e}");
+        }
+    }
 }

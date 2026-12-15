@@ -10,6 +10,7 @@ use conformance_kit::{compare_series, Fixture};
 use serde_json::json;
 
 use analytics_kit::attribution;
+use analytics_kit::frontier;
 use analytics_kit::momentum::relative_strength;
 use analytics_kit::stress;
 
@@ -124,6 +125,63 @@ fn momentum_matches_golden_fixture_spy_qqq_via_harness() {
         outcomes.len(),
         failed.first()
     );
+}
+
+#[test]
+fn frontier_fixture_replays_fully_conformant() {
+    // N-02 harness path: envelope -> replay -> tolerance compare. The
+    // expected values come from examples/frontier_reference.py (an
+    // independent implementation, NS-27), not from this crate.
+    use analytics_kit::fixtures::Fixture as HarnessFixture;
+    let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    p.push("tests/fixtures");
+    p.push("frontier.json");
+    let fx = HarnessFixture::from_json_str(&std::fs::read_to_string(p).expect("fixture"))
+        .expect("envelope");
+    let report = fx
+        .replay(|input| {
+            let vec_of = |k: &str| -> Vec<f64> {
+                input[k]
+                    .as_array()
+                    .expect("array")
+                    .iter()
+                    .map(|v| v.as_f64().expect("f64"))
+                    .collect()
+            };
+            let mu = vec_of("mu");
+            let cov: Vec<Vec<f64>> = input["cov"]
+                .as_array()
+                .expect("cov")
+                .iter()
+                .map(|row| {
+                    row.as_array()
+                        .expect("row")
+                        .iter()
+                        .map(|v| v.as_f64().expect("f64"))
+                        .collect()
+                })
+                .collect();
+            let n_points = input["n_points"].as_u64().expect("n_points") as usize;
+            let rf = input["rf"].as_f64().expect("rf");
+            let points = frontier::frontier_points(&mu, &cov, n_points)?;
+            let weights = frontier::tangency_weights(&mu, &cov, rf)?;
+            let sharpe = frontier::max_sharpe(&mu, &cov, rf)?;
+            Ok::<serde_json::Value, frontier::FrontierError>(json!({
+                "points": points
+                    .iter()
+                    .map(|&(risk, ret)| json!([risk, ret]))
+                    .collect::<Vec<_>>(),
+                "tangency_weights": weights,
+                "max_sharpe": sharpe,
+            }))
+        })
+        .expect("replay");
+    assert!(
+        report.is_fully_conformant(),
+        "{report}: {:#?}",
+        report.mismatches()
+    );
+    assert!(report.cases() >= 5, "{report}");
 }
 
 #[test]
