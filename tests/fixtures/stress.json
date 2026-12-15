@@ -2,52 +2,494 @@
  "fmt": "estate.data",
  "ver": 1,
  "kind": "quant.fixture.v1",
- "updatedAt": "2026-12-10T00:00:00Z",
+ "updated_at": "2026-12-15T00:00:00Z",
  "data": {
-  "name": "stress-2022-window",
-  "assets": [
-   "SPY",
-   "QQQ",
-   "AGG"
-  ],
-  "cases": [
+  "name": "stress-historical-replay",
+  "reference": {
+   "implementation": "python",
+   "version": "1"
+  },
+  "tolerance": {
+   "atol": 1e-09,
+   "rtol": 1e-12
+  },
+  "scenarios": [
    {
-    "name": "equal-thirds-2022",
-    "weights": [
-     0.3333333333333333,
-     0.3333333333333333,
-     0.3333333333333333
+    "name": "gfc-2008",
+    "window": "2007-10-09..2009-03-09",
+    "basis": "asset",
+    "provenance": "approximate",
+    "assets": [
+     "SPY",
+     "QQQ",
+     "AGG",
+     "TLT",
+     "GLD",
+     "EFA",
+     "HYG"
     ],
     "shocks": [
-     -0.22947193911001007,
-     -0.32431820234173414,
-     -0.16567322244756322
-    ],
-    "expected_portfolio_shock": -0.23982112129976912,
-    "expected_contributions": [
-     -0.07649064637000336,
-     -0.10810606744724471,
-     -0.05522440748252107
+     -0.55,
+     -0.54,
+     0.04,
+     0.25,
+     0.2,
+     -0.6,
+     -0.3
     ]
    },
    {
-    "name": "simple-hand-case",
-    "weights": [
-     0.5,
-     0.3,
-     0.2
+    "name": "gfc-2008-factor",
+    "window": "2007-10-09..2009-03-09",
+    "basis": "factor",
+    "provenance": "tape",
+    "assets": [
+     "Mkt-RF",
+     "SMB",
+     "HML"
     ],
     "shocks": [
-     -0.3,
-     -0.1,
-     0.02
-    ],
-    "expected_portfolio_shock": -0.176,
-    "expected_contributions": [
-     -0.15,
-     -0.03,
-     0.004
+     -0.554191,
+     -0.041178,
+     -0.224758
     ]
+   },
+   {
+    "name": "covid-2020",
+    "window": "2020-02-19..2020-03-23",
+    "basis": "asset",
+    "provenance": "approximate",
+    "assets": [
+     "SPY",
+     "QQQ",
+     "AGG",
+     "TLT",
+     "GLD",
+     "EFA",
+     "HYG"
+    ],
+    "shocks": [
+     -0.34,
+     -0.28,
+     -0.04,
+     0.15,
+     -0.03,
+     -0.32,
+     -0.18
+    ]
+   },
+   {
+    "name": "covid-2020-factor",
+    "window": "2020-02-19..2020-03-23",
+    "basis": "factor",
+    "provenance": "tape",
+    "assets": [
+     "Mkt-RF",
+     "SMB",
+     "HML"
+    ],
+    "shocks": [
+     -0.33956,
+     -0.02554,
+     -0.179239
+    ]
+   },
+   {
+    "name": "rates-2022",
+    "window": "2022-01-03..2022-10-12",
+    "basis": "asset",
+    "provenance": "tape",
+    "assets": [
+     "SPY",
+     "QQQ",
+     "AGG",
+     "TLT",
+     "GLD",
+     "EFA",
+     "HYG"
+    ],
+    "shocks": [
+     -0.25360574,
+     -0.34609637,
+     -0.15728155,
+     -0.30457383,
+     -0.07330836,
+     -0.29650212,
+     -0.17695756
+    ]
+   },
+   {
+    "name": "rates-2022-factor",
+    "window": "2022-01-03..2022-10-12",
+    "basis": "factor",
+    "provenance": "tape",
+    "assets": [
+     "Mkt-RF",
+     "SMB",
+     "HML"
+    ],
+    "shocks": [
+     -0.252666,
+     -0.022246,
+     0.217973
+    ]
+   }
+  ],
+  "cases": [
+   {
+    "name": "balanced@gfc-2008",
+    "input": {
+     "scenario": "gfc-2008",
+     "weights": [
+      0.4,
+      0.15,
+      0.2,
+      0.05,
+      0.05,
+      0.1,
+      0.05
+     ]
+    },
+    "expected": {
+     "portfolio_shock": -0.34550000000000003,
+     "per_asset_contribution": [
+      -0.22000000000000003,
+      -0.081,
+      0.008,
+      0.0125,
+      0.010000000000000002,
+      -0.06,
+      -0.015
+     ],
+     "worst_asset": 0,
+     "drawdown_class": "extreme"
+    }
+   },
+   {
+    "name": "all-equity@gfc-2008",
+    "input": {
+     "scenario": "gfc-2008",
+     "weights": [
+      0.5,
+      0.2,
+      0.0,
+      0.0,
+      0.0,
+      0.3,
+      0.0
+     ]
+    },
+    "expected": {
+     "portfolio_shock": -0.5630000000000001,
+     "per_asset_contribution": [
+      -0.275,
+      -0.10800000000000001,
+      0.0,
+      0.0,
+      0.0,
+      -0.18,
+      -0.0
+     ],
+     "worst_asset": 0,
+     "drawdown_class": "extreme"
+    }
+   },
+   {
+    "name": "bonds-only@covid-2020",
+    "input": {
+     "scenario": "covid-2020",
+     "weights": [
+      0.0,
+      0.0,
+      0.7,
+      0.3,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "expected": {
+     "portfolio_shock": 0.017,
+     "per_asset_contribution": [
+      -0.0,
+      -0.0,
+      -0.027999999999999997,
+      0.045,
+      -0.0,
+      -0.0,
+      -0.0
+     ],
+     "worst_asset": 2,
+     "drawdown_class": "no-loss"
+    }
+   },
+   {
+    "name": "all-zero@covid-2020",
+    "input": {
+     "scenario": "covid-2020",
+     "weights": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "expected": {
+     "portfolio_shock": 0.0,
+     "per_asset_contribution": [
+      -0.0,
+      -0.0,
+      -0.0,
+      0.0,
+      -0.0,
+      -0.0,
+      -0.0
+     ],
+     "worst_asset": 0,
+     "drawdown_class": "no-loss"
+    }
+   },
+   {
+    "name": "single-spy@rates-2022",
+    "input": {
+     "scenario": "rates-2022",
+     "weights": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "expected": {
+     "portfolio_shock": -0.25360574,
+     "per_asset_contribution": [
+      -0.25360574,
+      -0.0,
+      -0.0,
+      -0.0,
+      -0.0,
+      -0.0,
+      -0.0
+     ],
+     "worst_asset": 0,
+     "drawdown_class": "severe"
+    }
+   },
+   {
+    "name": "balanced@rates-2022",
+    "input": {
+     "scenario": "rates-2022",
+     "weights": [
+      0.4,
+      0.15,
+      0.2,
+      0.05,
+      0.05,
+      0.1,
+      0.05
+     ]
+    },
+    "expected": {
+     "portfolio_shock": -0.242205261,
+     "per_asset_contribution": [
+      -0.10144229600000002,
+      -0.0519144555,
+      -0.03145631,
+      -0.0152286915,
+      -0.003665418,
+      -0.029650212,
+      -0.008847878000000002
+     ],
+     "worst_asset": 0,
+     "drawdown_class": "severe"
+    }
+   },
+   {
+    "name": "equity-long-only@gfc-2008-factor",
+    "input": {
+     "scenario": "gfc-2008-factor",
+     "weights": [
+      1.0,
+      0.2,
+      -0.1
+     ]
+    },
+    "expected": {
+     "portfolio_shock": -0.5399508,
+     "per_asset_contribution": [
+      -0.554191,
+      -0.008235600000000001,
+      0.022475800000000004
+     ],
+     "worst_asset": 0,
+     "drawdown_class": "extreme"
+    }
+   },
+   {
+    "name": "value-tilt@rates-2022-factor",
+    "input": {
+     "scenario": "rates-2022-factor",
+     "weights": [
+      0.95,
+      0.1,
+      0.5
+     ]
+    },
+    "expected": {
+     "portfolio_shock": -0.1332708,
+     "per_asset_contribution": [
+      -0.2400327,
+      -0.0022245999999999998,
+      0.1089865
+     ],
+     "worst_asset": 0,
+     "drawdown_class": "moderate"
+    }
+   },
+   {
+    "name": "short-market@covid-2020-factor",
+    "input": {
+     "scenario": "covid-2020-factor",
+     "weights": [
+      -0.5,
+      0.0,
+      0.0
+     ]
+    },
+    "expected": {
+     "portfolio_shock": 0.16978,
+     "per_asset_contribution": [
+      0.16978,
+      -0.0,
+      -0.0
+     ],
+     "worst_asset": 1,
+     "drawdown_class": "no-loss"
+    }
+   },
+   {
+    "name": "named-permuted-duplicate@rates-2022",
+    "input": {
+     "scenario": "rates-2022",
+     "holdings": [
+      [
+       "AGG",
+       0.25
+      ],
+      [
+       "HYG",
+       0.05
+      ],
+      [
+       "SPY",
+       0.2
+      ],
+      [
+       "TLT",
+       0.05
+      ],
+      [
+       "SPY",
+       0.2
+      ],
+      [
+       "GLD",
+       0.05
+      ],
+      [
+       "EFA",
+       0.1
+      ],
+      [
+       "QQQ",
+       0.1
+      ]
+     ]
+    },
+    "expected": {
+     "portfolio_shock": -0.23276452,
+     "per_asset_contribution": [
+      -0.10144229600000002,
+      -0.034609637,
+      -0.0393203875,
+      -0.0152286915,
+      -0.003665418,
+      -0.029650212,
+      -0.008847878000000002
+     ],
+     "worst_asset": 0,
+     "drawdown_class": "severe"
+    }
+   },
+   {
+    "name": "named-sparse@gfc-2008",
+    "input": {
+     "scenario": "gfc-2008",
+     "holdings": [
+      [
+       "TLT",
+       0.5
+      ],
+      [
+       "SPY",
+       0.25
+      ],
+      [
+       "GLD",
+       0.25
+      ]
+     ]
+    },
+    "expected": {
+     "portfolio_shock": 0.03749999999999999,
+     "per_asset_contribution": [
+      -0.1375,
+      -0.0,
+      0.0,
+      0.125,
+      0.05,
+      -0.0,
+      -0.0
+     ],
+     "worst_asset": 0,
+     "drawdown_class": "no-loss"
+    }
+   },
+   {
+    "name": "named-factor@covid-2020-factor",
+    "input": {
+     "scenario": "covid-2020-factor",
+     "holdings": [
+      [
+       "HML",
+       -0.1
+      ],
+      [
+       "Mkt-RF",
+       1.0
+      ],
+      [
+       "SMB",
+       0.2
+      ]
+     ]
+    },
+    "expected": {
+     "portfolio_shock": -0.3267441,
+     "per_asset_contribution": [
+      -0.33956,
+      -0.0051080000000000006,
+      0.017923900000000003
+     ],
+     "worst_asset": 0,
+     "drawdown_class": "extreme"
+    }
    }
   ]
  }
