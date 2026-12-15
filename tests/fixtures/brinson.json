@@ -2,32 +2,134 @@
  "fmt": "estate.data",
  "ver": 1,
  "kind": "quant.fixture.v1",
- "updatedAt": "2026-12-10T00:00:00Z",
  "data": {
-  "name": "brinson-two-sector",
-  "portfolio_weights": [
-   0.6,
-   0.4
-  ],
-  "benchmark_weights": [
-   0.4,
-   0.6
-  ],
-  "portfolio_returns": [
-   0.1,
-   0.05
-  ],
-  "benchmark_returns": [
-   0.08,
-   0.04
-  ],
-  "expected": {
-   "allocation": 0.007999999999999998,
-   "selection": 0.014000000000000002,
-   "interaction": 0.002,
-   "total_active": 0.024,
-   "portfolio_return": 0.08,
-   "benchmark_return": 0.056
-  }
+  "name": "brinson-fachler",
+  "source": "Brinson & Fachler 1985 (JPM 11(3)); first case: Finantrix 'Performance Attribution: Brinson Models and Formulas' (2024-11-10) after Morningstar Equity Performance Attribution Methodology (data as of 2011-05-31)",
+  "reference": {
+   "implementation": "python-reference",
+   "version": "1"
+  },
+  "tolerance": {
+   "atol": 1e-12,
+   "rtol": 1e-12
+  },
+  "cases": [
+   {
+    "name": "morningstar-two-sector-worked-example",
+    "input": {
+     "portfolio_weights": [
+      0.5,
+      0.5
+     ],
+     "benchmark_weights": [
+      0.4,
+      0.6
+     ],
+     "portfolio_returns": [
+      0.12,
+      0.01
+     ],
+     "benchmark_returns": [
+      0.1,
+      0.02
+     ]
+    },
+    "expected": {
+     "allocation": 0.007999999999999998,
+     "selection": 0.0019999999999999966,
+     "interaction": 0.0029999999999999983,
+     "total_active": 0.012999999999999998,
+     "portfolio_return": 0.065,
+     "benchmark_return": 0.052000000000000005
+    }
+   },
+   {
+    "name": "zero-benchmark-weight",
+    "input": {
+     "portfolio_weights": [
+      0.3,
+      0.7
+     ],
+     "benchmark_weights": [
+      0.0,
+      1.0
+     ],
+     "portfolio_returns": [
+      0.05,
+      0.02
+     ],
+     "benchmark_returns": [
+      0.03,
+      0.01
+     ]
+    },
+    "expected": {
+     "allocation": 0.005999999999999999,
+     "selection": 0.01,
+     "interaction": 0.0030000000000000005,
+     "total_active": 0.018999999999999996,
+     "portfolio_return": 0.028999999999999998,
+     "benchmark_return": 0.01
+    }
+   },
+   {
+    "name": "one-sided-sectors",
+    "input": {
+     "portfolio_weights": [
+      1.0,
+      0.0
+     ],
+     "benchmark_weights": [
+      0.0,
+      1.0
+     ],
+     "portfolio_returns": [
+      0.04,
+      0.0
+     ],
+     "benchmark_returns": [
+      0.0,
+      0.02
+     ]
+    },
+    "expected": {
+     "allocation": -0.02,
+     "selection": -0.02,
+     "interaction": 0.06,
+     "total_active": 0.02,
+     "portfolio_return": 0.04,
+     "benchmark_return": 0.02
+    }
+   },
+   {
+    "name": "zero-returns",
+    "input": {
+     "portfolio_weights": [
+      0.6,
+      0.4
+     ],
+     "benchmark_weights": [
+      0.4,
+      0.6
+     ],
+     "portfolio_returns": [
+      0.0,
+      0.0
+     ],
+     "benchmark_returns": [
+      0.0,
+      0.0
+     ]
+    },
+    "expected": {
+     "allocation": 0.0,
+     "selection": 0.0,
+     "interaction": 0.0,
+     "total_active": 0.0,
+     "portfolio_return": 0.0,
+     "benchmark_return": 0.0
+    }
+   }
+  ]
  }
 }

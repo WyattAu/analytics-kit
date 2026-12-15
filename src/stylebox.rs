@@ -569,7 +569,7 @@ mod tests {
         // transitivity over a small set: sort is deterministic and strict
         // (the vec is compared by total order, not by PartialEq: NaN is
         // never equal to itself under `==`)
-        let mut v = vec![b, a, c];
+        let mut v = [b, a, c];
         v.sort();
         assert!(v[0] < v[1] && v[1] < v[2]);
         assert_eq!(v[0].cmp(&a), Ordering::Equal);

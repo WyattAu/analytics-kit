@@ -47,6 +47,7 @@
 
 use proptest::prelude::*;
 
+use analytics_kit::attribution::{brinson, Brinson, BrinsonError, IDENTITY_ATOL, IDENTITY_RTOL};
 use analytics_kit::concentration::{hhi, ConcentrationError};
 use analytics_kit::drawdown::{analyze, Drawdown};
 use analytics_kit::omega::{omega, omega_surface, OMEGA_SATURATED};
@@ -90,6 +91,12 @@ fn normalize_bp(weights: &[i64]) -> Vec<i64> {
     let drift = 10_000 - out.iter().sum::<i64>();
     out[0] += drift;
     out
+}
+
+/// Normalise positive shares to sum to one (the attribution domain).
+fn normalize_shares(weights: &[f64]) -> Vec<f64> {
+    let total: f64 = weights.iter().sum();
+    weights.iter().map(|w| w / total).collect()
 }
 
 /// Adversarial and well-formed basis-point weight vectors.
@@ -260,6 +267,36 @@ analytics_properties!(
     call: |(returns, thresholds): (Vec<f64>, Vec<f64>)| omega_surface(&returns, &thresholds),
     observe: |surface: &Vec<(f64, f64)>| {
         surface.iter().flat_map(|&(t, v)| [t, v]).collect::<Vec<_>>()
+    },
+);
+
+// Consumer 6: Brinson-Fachler attribution. Well formed: finite bounded
+// weights and returns (the call truncates to the common length, so the
+// length policy is exercised by the dedicated property below).
+analytics_properties!(
+    brinson_contract,
+    input: (f64_series(), f64_series(), f64_series(), f64_series()),
+    well_formed: |input: &(Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>)| {
+        let (pw, bw, pr, br) = input;
+        bounded(pw) && bounded(bw) && bounded(pr) && bounded(br)
+    },
+    call: |(pw, bw, pr, br): (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>)| {
+        let n = pw.len().min(bw.len()).min(pr.len()).min(br.len());
+        brinson(&pw[..n], &bw[..n], &pr[..n], &br[..n])
+    },
+    observe: |out: &Result<Brinson, BrinsonError>| {
+        out.iter()
+            .flat_map(|b| {
+                [
+                    b.allocation,
+                    b.selection,
+                    b.interaction,
+                    b.total_active,
+                    b.portfolio_return,
+                    b.benchmark_return,
+                ]
+            })
+            .collect::<Vec<_>>()
     },
 );
 
@@ -552,6 +589,121 @@ mod canonical_determinism {
             };
             prop_assert_eq!(bytes(first), bytes(second));
             prop_assert_eq!(style_score(&loadings), style_score(&loadings));
+        }
+    }
+}
+
+// A-09 Brinson-Fachler attribution. Weights are normalised shares in the
+// properties that assert the identity, so both weight vectors sum to the
+// same total and the residual is floating-point noise only.
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(256))]
+
+    // The arithmetic identity: allocation + selection + interaction =
+    // active return, within the documented combined tolerance (NS-20).
+    #[test]
+    fn brinson_effects_sum_to_active_return(
+        weights in prop::collection::vec(0.01..1.0f64, 1..24),
+        benchmark_weights in prop::collection::vec(0.01..1.0f64, 1..24),
+        returns in prop::collection::vec(-0.5..0.5f64, 1..24),
+        benchmark_returns in prop::collection::vec(-0.5..0.5f64, 1..24),
+    ) {
+        let n = weights
+            .len()
+            .min(benchmark_weights.len())
+            .min(returns.len())
+            .min(benchmark_returns.len());
+        let wp = normalize_shares(&weights[..n]);
+        let wb = normalize_shares(&benchmark_weights[..n]);
+        let b = brinson(&wp, &wb, &returns[..n], &benchmark_returns[..n]).expect("finite");
+        let bound = IDENTITY_ATOL + IDENTITY_RTOL * b.total_active.abs();
+        prop_assert!(
+            b.identity_residual().abs() <= bound,
+            "residual {} exceeds bound {} ({b:?})",
+            b.identity_residual(),
+            bound
+        );
+        prop_assert!(b.identity_holds());
+    }
+
+    // Single-sector degenerate case: with one sector at 100% on both
+    // sides the allocation and interaction terms are exactly zero and
+    // selection is the whole active return.
+    #[test]
+    fn brinson_single_sector_has_zero_allocation(
+        rp in -1.0..1.0f64,
+        rb in -1.0..1.0f64,
+    ) {
+        let b = brinson(&[1.0], &[1.0], &[rp], &[rb]).expect("finite");
+        // Exact invariants: both terms are products with a zero factor.
+        prop_assert_eq!(b.allocation, 0.0);
+        prop_assert_eq!(b.interaction, 0.0);
+        prop_assert_eq!(b.selection, rp - rb);
+        prop_assert_eq!(b.total_active, rp - rb);
+        prop_assert!(b.identity_holds());
+    }
+
+    // Sector order does not change the totals. Only the summation order
+    // changes, so the comparison uses the documented tolerance.
+    #[test]
+    fn brinson_is_permutation_invariant(
+        weights in prop::collection::vec(0.01..1.0f64, 1..24),
+        benchmark_weights in prop::collection::vec(0.01..1.0f64, 1..24),
+        returns in prop::collection::vec(-0.5..0.5f64, 1..24),
+        benchmark_returns in prop::collection::vec(-0.5..0.5f64, 1..24),
+    ) {
+        let n = weights
+            .len()
+            .min(benchmark_weights.len())
+            .min(returns.len())
+            .min(benchmark_returns.len());
+        let wp = normalize_shares(&weights[..n]);
+        let wb = normalize_shares(&benchmark_weights[..n]);
+        let rp = &returns[..n];
+        let rb = &benchmark_returns[..n];
+        let base = brinson(&wp, &wb, rp, rb).expect("finite");
+        let mut wp_rev = wp.clone();
+        wp_rev.reverse();
+        let mut wb_rev = wb.clone();
+        wb_rev.reverse();
+        let mut rp_rev = rp.to_vec();
+        rp_rev.reverse();
+        let mut rb_rev = rb.to_vec();
+        rb_rev.reverse();
+        let permuted = brinson(&wp_rev, &wb_rev, &rp_rev, &rb_rev).expect("finite");
+        let pairs = [
+            (base.allocation, permuted.allocation),
+            (base.selection, permuted.selection),
+            (base.interaction, permuted.interaction),
+            (base.total_active, permuted.total_active),
+        ];
+        for (a, b) in pairs {
+            prop_assert!((a - b).abs() <= 1e-12 + 1e-12 * b.abs(), "{a} vs {b}");
+        }
+    }
+
+    // The boundary policy is exact: length mismatch first, then
+    // non-finite inputs, otherwise success (NS-23).
+    #[test]
+    fn brinson_accepts_exactly_the_finite_aligned_inputs(
+        pw in prop::collection::vec(prop::num::f64::ANY, 0..8),
+        bw in prop::collection::vec(prop::num::f64::ANY, 0..8),
+        pr in prop::collection::vec(prop::num::f64::ANY, 0..8),
+        br in prop::collection::vec(prop::num::f64::ANY, 0..8),
+    ) {
+        let out = brinson(&pw, &bw, &pr, &br);
+        if pw.len() != bw.len() || bw.len() != pr.len() || pr.len() != br.len() {
+            prop_assert_eq!(out, Err(BrinsonError::LengthMismatch));
+        } else if pw
+            .iter()
+            .chain(&bw)
+            .chain(&pr)
+            .chain(&br)
+            .any(|x| !x.is_finite())
+        {
+            prop_assert_eq!(out, Err(BrinsonError::NonFinite));
+        } else {
+            prop_assert!(out.is_ok(), "{out:?}");
         }
     }
 }

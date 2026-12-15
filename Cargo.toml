@@ -48,5 +48,9 @@ harness = false
 name = "stylebox"
 harness = false
 
+[[bench]]
+name = "attribution"
+harness = false
+
 [package.metadata.docs.rs]
 all-features = true

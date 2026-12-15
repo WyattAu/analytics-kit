@@ -61,29 +61,49 @@ fn stress_replays_golden_scenarios() {
 }
 
 #[test]
-fn brinson_matches_textbook_example() {
-    let raw = fixture_json("brinson.json");
-    let d = &raw["data"];
-    let vec_of = |k: &str| -> Vec<f64> {
-        d[k].as_array()
-            .unwrap()
-            .iter()
-            .map(|v| v.as_f64().unwrap())
-            .collect()
-    };
-    let b = attribution::brinson(
-        &vec_of("portfolio_weights"),
-        &vec_of("benchmark_weights"),
-        &vec_of("portfolio_returns"),
-        &vec_of("benchmark_returns"),
-    )
-    .expect("brinson");
-    let e = &d["expected"];
-    assert!((b.allocation - e["allocation"].as_f64().unwrap()).abs() < 1e-12);
-    assert!((b.selection - e["selection"].as_f64().unwrap()).abs() < 1e-12);
-    assert!((b.interaction - e["interaction"].as_f64().unwrap()).abs() < 1e-12);
-    assert!((b.total_active - e["total_active"].as_f64().unwrap()).abs() < 1e-12);
-    assert!((b.allocation + b.selection + b.interaction - b.total_active).abs() < 1e-12);
+fn brinson_fixture_replays_fully_conformant() {
+    // N-02 harness path (the crate's own harness, not conformance-kit):
+    // envelope -> replay -> tolerance compare. The expected values come
+    // from examples/attribution_reference.py (an independent
+    // implementation, NS-27), not from this crate.
+    use analytics_kit::fixtures::Fixture as HarnessFixture;
+    let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    p.push("tests/fixtures");
+    p.push("brinson.json");
+    let fx = HarnessFixture::from_json_str(&std::fs::read_to_string(p).expect("fixture"))
+        .expect("envelope");
+    let report = fx
+        .replay(|input| {
+            let vec_of = |k: &str| -> Vec<f64> {
+                input[k]
+                    .as_array()
+                    .expect("array")
+                    .iter()
+                    .map(|v| v.as_f64().expect("f64"))
+                    .collect()
+            };
+            let b = attribution::brinson(
+                &vec_of("portfolio_weights"),
+                &vec_of("benchmark_weights"),
+                &vec_of("portfolio_returns"),
+                &vec_of("benchmark_returns"),
+            )?;
+            Ok::<serde_json::Value, attribution::BrinsonError>(json!({
+                "allocation": b.allocation,
+                "selection": b.selection,
+                "interaction": b.interaction,
+                "total_active": b.total_active,
+                "portfolio_return": b.portfolio_return,
+                "benchmark_return": b.benchmark_return,
+            }))
+        })
+        .expect("replay");
+    assert!(
+        report.is_fully_conformant(),
+        "{report}: {:#?}",
+        report.mismatches()
+    );
+    assert!(report.cases() >= 4, "{report}");
 }
 
 #[test]
