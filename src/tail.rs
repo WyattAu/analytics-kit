@@ -247,6 +247,7 @@ fn cf_es_z(skew: f64, kurt: f64, alpha: f64) -> f64 {
 
 /// One sample moment set plus the derived Cornish-Fisher VaR and ES.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
 pub struct CornishFisherVar {
     pub mean: f64,
     pub sigma: f64,
