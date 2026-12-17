@@ -28,37 +28,105 @@ fn fixture_json(name: &str) -> serde_json::Value {
     serde_json::from_str(&std::fs::read_to_string(p).expect("fixture")).expect("fixture json")
 }
 
+/// The crate's own N-02 harness (it can replay, conformance-kit cannot).
+fn harness_fixture(name: &str) -> analytics_kit::fixtures::Fixture {
+    let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    p.push("tests/fixtures");
+    p.push(name);
+    analytics_kit::fixtures::Fixture::from_json_str(&std::fs::read_to_string(p).expect("fixture"))
+        .expect("envelope")
+}
+
+/// The crate's built-in historical scenarios, keyed by their stable
+/// fixture name.
+fn stress_builtin(name: &str) -> Option<stress::ScenarioSpec<'static>> {
+    Some(match name {
+        "gfc-2008" => stress::gfc_2008(),
+        "gfc-2008-factor" => stress::gfc_2008_factor(),
+        "covid-2020" => stress::covid_2020(),
+        "covid-2020-factor" => stress::covid_2020_factor(),
+        "rates-2022" => stress::rates_2022(),
+        "rates-2022-factor" => stress::rates_2022_factor(),
+        _ => return None,
+    })
+}
+
 #[test]
-fn stress_replays_golden_scenarios() {
-    let raw = fixture_json("stress.json");
-    for case in raw["data"]["cases"].as_array().unwrap() {
-        let weights: Vec<f64> = case["weights"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|v| v.as_f64().unwrap())
-            .collect();
-        let shocks: Vec<f64> = case["shocks"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|v| v.as_f64().unwrap())
-            .collect();
-        let res = stress::replay(&weights, &shocks).expect("replay");
-        let expected = case["expected_portfolio_shock"].as_f64().unwrap();
-        assert!(
-            (res.portfolio_shock - expected).abs() < 1e-12,
-            "{}",
-            case["name"]
+fn stress_scenarios_are_pinned_and_replay_conformant() {
+    let fx = harness_fixture("stress.json");
+    // The scenario tables are pinned twice on purpose: the fixture holds
+    // the python reference's copy, so silent drift in the Rust tables
+    // fails here (NS-27).
+    for scenario in fx.data()["scenarios"].as_array().expect("scenarios") {
+        let name = scenario["name"].as_str().expect("name");
+        let spec = stress_builtin(name).unwrap_or_else(|| panic!("no builtin {name}"));
+        assert_eq!(spec.window, scenario["window"].as_str().unwrap(), "{name}");
+        assert_eq!(
+            spec.basis.as_str(),
+            scenario["basis"].as_str().unwrap(),
+            "{name}"
         );
-        for (a, e) in res
-            .contributions
+        assert_eq!(
+            spec.provenance.as_str(),
+            scenario["provenance"].as_str().unwrap(),
+            "{name}"
+        );
+        let assets: Vec<&str> = scenario["assets"]
+            .as_array()
+            .unwrap()
             .iter()
-            .zip(case["expected_contributions"].as_array().unwrap())
-        {
-            assert!((a - e.as_f64().unwrap()).abs() < 1e-12);
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        assert_eq!(spec.assets, assets.as_slice(), "{name}");
+        let shocks: Vec<f64> = scenario["shocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
+        assert_eq!(spec.shocks.len(), shocks.len(), "{name}");
+        for (actual, expected) in spec.shocks.iter().zip(&shocks) {
+            assert!(
+                (actual - expected).abs() <= 1e-9,
+                "{name}: {actual} vs {expected}"
+            );
         }
     }
+    let report = fx
+        .replay(|input| {
+            let name = input["scenario"].as_str().expect("scenario");
+            let spec = stress_builtin(name).expect("builtin scenario");
+            let res = if let Some(holdings) = input.get("holdings") {
+                let holdings: Vec<(&str, f64)> = holdings
+                    .as_array()
+                    .expect("holdings")
+                    .iter()
+                    .map(|h| (h[0].as_str().unwrap(), h[1].as_f64().unwrap()))
+                    .collect();
+                stress::replay_named(&holdings, &spec)?
+            } else {
+                let weights: Vec<f64> = input["weights"]
+                    .as_array()
+                    .expect("weights")
+                    .iter()
+                    .map(|v| v.as_f64().unwrap())
+                    .collect();
+                stress::replay(&weights, &spec)?
+            };
+            Ok::<_, stress::StressError>(json!({
+                "portfolio_shock": res.portfolio_shock,
+                "per_asset_contribution": res.per_asset_contribution,
+                "worst_asset": res.worst_asset,
+                "drawdown_class": res.drawdown_class.as_str(),
+            }))
+        })
+        .expect("replay");
+    assert!(
+        report.is_fully_conformant(),
+        "{report}: {:#?}",
+        report.mismatches()
+    );
+    assert_eq!(report.cases(), 12, "{report}");
 }
 
 #[test]

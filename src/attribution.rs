@@ -85,6 +85,7 @@ pub const IDENTITY_RTOL: f64 = 1e-12;
 
 /// The Brinson-Fachler attribution of active return.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
 pub struct Brinson {
     /// Allocation effect: `Σ (wp_i − wb_i) × (rb_i − Rb)`.
     pub allocation: f64,
