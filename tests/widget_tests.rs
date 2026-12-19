@@ -15,6 +15,8 @@ use serde_json::{json, Value};
 const DRAWDOWN_FIXTURE: &str = include_str!("fixtures/widget-drawdown.json");
 const HHI_FIXTURE: &str = include_str!("fixtures/widget-hhi.json");
 const ROLLING_FIXTURE: &str = include_str!("fixtures/widget-rolling-beta.json");
+const MOMENTUM_FIXTURE: &str = include_str!("fixtures/widget-momentum.json");
+const FACTOR_FIXTURE: &str = include_str!("fixtures/widget-factor-regression.json");
 
 fn drawdown_fixture() -> Fixture {
     Fixture::from_json_str(DRAWDOWN_FIXTURE).expect("widget fixture envelope")
@@ -102,10 +104,58 @@ fn rolling_beta_widget_replays_golden_fixture_at_100_percent() {
 }
 
 #[test]
+fn momentum_widget_replays_golden_fixture_at_100_percent() {
+    let fixture = Fixture::from_json_str(MOMENTUM_FIXTURE).expect("momentum fixture envelope");
+    let registry = builtin_registry();
+    let report = fixture
+        .replay(|input| {
+            registry
+                .compute("momentum", &WidgetInput::new(input.clone()))
+                .map(WidgetOutput::into_value)
+        })
+        .expect("replay");
+    assert!(
+        report.is_fully_conformant(),
+        "{report}: {:#?}",
+        report.mismatches()
+    );
+    assert_eq!(report.conformance_pct(), 100.0, "{report}");
+    assert_eq!(report.cases(), 5);
+    assert!(report.comparisons() > 0);
+}
+
+#[test]
+fn factor_regression_widget_replays_golden_fixture_at_100_percent() {
+    let fixture = Fixture::from_json_str(FACTOR_FIXTURE).expect("factor fixture envelope");
+    let registry = builtin_registry();
+    let report = fixture
+        .replay(|input| {
+            registry
+                .compute("factor-regression", &WidgetInput::new(input.clone()))
+                .map(WidgetOutput::into_value)
+        })
+        .expect("replay");
+    assert!(
+        report.is_fully_conformant(),
+        "{report}: {:#?}",
+        report.mismatches()
+    );
+    assert_eq!(report.conformance_pct(), 100.0, "{report}");
+    assert_eq!(report.cases(), 2);
+    assert!(report.comparisons() > 0);
+}
+
+#[test]
 fn widget_fixtures_are_harness_recorded() {
     // Every checked-in widget fixture is a recorded N-02 payload:
     // rebuilding it through the recorder reproduces the same data block.
-    for text in [DRAWDOWN_FIXTURE, HHI_FIXTURE, ROLLING_FIXTURE] {
+    for text in [
+        DRAWDOWN_FIXTURE,
+        HHI_FIXTURE,
+        ROLLING_FIXTURE,
+        MOMENTUM_FIXTURE,
+        FACTOR_FIXTURE,
+    ] {
         let raw: Value = serde_json::from_str(text).expect("fixture json");
         let data = &raw["data"];
         let mut recorder = Fixture::record(
@@ -150,7 +200,16 @@ fn registry_rejects_duplicate_names() {
         .expect_err("duplicate");
     assert_eq!(err, WidgetError::DuplicateName("drawdown".into()));
     // the existing widget is kept, not replaced
-    assert_eq!(registry.names(), vec!["drawdown", "hhi", "rolling-beta"]);
+    assert_eq!(
+        registry.names(),
+        vec![
+            "drawdown",
+            "factor-regression",
+            "hhi",
+            "momentum",
+            "rolling-beta"
+        ]
+    );
 }
 
 #[test]
@@ -347,4 +406,75 @@ fn rolling_beta_widget_non_finite_results_are_null() {
     assert_eq!(value["tracking_error"], json!([null]));
     assert_eq!(value["information_ratio"], json!([null]));
     assert!(!output.to_json_string().contains("NaN"));
+}
+
+#[test]
+fn momentum_widget_rejects_malformed_input() {
+    let registry = builtin_registry();
+    for input in [
+        json!({}),
+        json!({"asset": [1.0], "benchmark": [1.0]}),
+        json!({"asset": "nope", "benchmark": [1.0], "window": 2}),
+        json!({"asset": [1.0], "benchmark": [1.0], "window": -1}),
+        json!({"asset": [1.0], "benchmark": [1.0], "window": 2.5}),
+        json!({"asset": [1.0, null], "benchmark": [1.0, 2.0], "window": 2}),
+        json!({
+            "asset": [
+                {"name": "a", "prices": [1.0]},
+                {"name": "a", "prices": [2.0]}
+            ],
+            "benchmark": [1.0],
+            "window": 1
+        }),
+    ] {
+        let err = registry
+            .compute("momentum", &WidgetInput::new(input))
+            .expect_err("malformed");
+        assert!(
+            matches!(err, WidgetError::MalformedInput(_)),
+            "unexpected: {err}"
+        );
+    }
+}
+
+#[test]
+fn momentum_widget_empty_asset_array_ranks_nothing() {
+    let registry = builtin_registry();
+    let output = registry
+        .compute(
+            "momentum",
+            &WidgetInput::new(json!({"asset": [], "benchmark": [1.0, 2.0], "window": 1})),
+        )
+        .expect("defined");
+    assert_eq!(output.as_value()["ranking"], json!([]));
+}
+
+#[test]
+fn factor_regression_widget_rejects_malformed_input() {
+    let registry = builtin_registry();
+    for input in [
+        json!({}),
+        json!({"returns": [1.0], "factors": {}}),
+        json!({"returns": [1.0], "factors": "nope"}),
+        json!({
+            "returns": [1.0, 2.0, 3.0, 4.0],
+            "factors": {"mkt_rf": [1.0], "smb": [1.0], "hml": [1.0]}
+        }),
+        json!({
+            "returns": [1.0, 2.0, 3.0],
+            "factors": {"mkt_rf": [1.0, 2.0, 3.0], "smb": [1.0, 2.0, 3.0], "hml": [1.0, 2.0, 3.0]}
+        }),
+        json!({
+            "returns": [1.0, 2.0, 3.0, 4.0],
+            "factors": {"mkt_rf": [1.0, 2.0, 3.0, 4.0], "smb": [1.0, 2.0, 3.0, 4.0], "hml": [1.0, 2.0, 3.0, 4.0]}
+        }),
+    ] {
+        let err = registry
+            .compute("factor-regression", &WidgetInput::new(input))
+            .expect_err("malformed");
+        assert!(
+            matches!(err, WidgetError::MalformedInput(_)),
+            "unexpected: {err}"
+        );
+    }
 }
