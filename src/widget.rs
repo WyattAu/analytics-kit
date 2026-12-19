@@ -5,8 +5,10 @@
 //! producing a [`WidgetOutput`] (a JSON value). Widgets are resolved by
 //! name through [`WidgetRegistry`]. The built-ins are [`DrawdownWidget`]
 //! (wraps [`crate::drawdown::analyze`]), [`HhiWidget`] (wraps
-//! [`crate::concentration::hhi`] with the DOJ threshold overlay), and
-//! [`RollingBetaWidget`] (wraps [`crate::rolling`]).
+//! [`crate::concentration::hhi`] with the DOJ threshold overlay),
+//! [`RollingBetaWidget`] (wraps [`crate::rolling`]), [`MomentumWidget`]
+//! (wraps [`crate::momentum::rotation_rank`]), and
+//! [`FactorRegressionWidget`] (wraps [`crate::factor_regression::regress`]).
 //!
 //! ## Serialization contract
 //!
@@ -41,6 +43,12 @@ pub const HHI_WIDGET: &str = "hhi";
 
 /// Stable name of the rolling-beta widget.
 pub const ROLLING_BETA_WIDGET: &str = "rolling-beta";
+
+/// Stable name of the momentum rotation widget.
+pub const MOMENTUM_WIDGET: &str = "momentum";
+
+/// Stable name of the Fama-French factor-regression widget.
+pub const FACTOR_REGRESSION_WIDGET: &str = "factor-regression";
 
 /// DOJ band: HHI below 1500 (on the 0-10,000 scale).
 pub const DOJ_UNCONCENTRATED: &str = "unconcentrated";
@@ -200,6 +208,8 @@ impl WidgetRegistry {
         let _ = registry.register(Box::new(DrawdownWidget));
         let _ = registry.register(Box::new(HhiWidget));
         let _ = registry.register(Box::new(RollingBetaWidget));
+        let _ = registry.register(Box::new(MomentumWidget));
+        let _ = registry.register(Box::new(FactorRegressionWidget));
         registry
     }
 
@@ -379,6 +389,16 @@ fn i64_array(input: &WidgetInput, field: &str) -> Result<Vec<i64>, WidgetError> 
     })
 }
 
+/// Parse a required non-negative integer field into `usize`.
+fn usize_field(input: &WidgetInput, field: &str) -> Result<usize, WidgetError> {
+    let value = input
+        .get(field)
+        .and_then(Value::as_u64)
+        .ok_or_else(|| WidgetError::MalformedInput(format!("missing or non-integer `{field}`")))?;
+    usize::try_from(value)
+        .map_err(|_| WidgetError::MalformedInput(format!("`{field}` exceeds the platform size")))
+}
+
 /// A `f64` as a JSON number, or `null` when non-finite.
 ///
 /// JSON has no NaN or infinity; a non-finite result is emitted as
@@ -515,6 +535,159 @@ impl Widget for RollingBetaWidget {
             "information_ratio".to_string(),
             Value::Array(information_ratio.into_iter().map(json_number).collect()),
         );
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// One named asset series for the momentum widget.
+#[derive(Debug, Deserialize)]
+struct NamedAsset {
+    name: String,
+    prices: Vec<f64>,
+}
+
+/// The momentum rotation widget (W-16 base): wraps
+/// [`crate::momentum::rotation_rank`].
+///
+/// Input: `{"asset": [...], "benchmark": [number, ...],
+/// "window": integer}`. `asset` is either one flat price array (ranked
+/// as the single asset `"asset"`) or an array of
+/// `{"name": string, "prices": [number, ...]}` objects; names must be
+/// distinct.
+///
+/// Output: `{"ranking": [[name, score], ...]}` ordered by score
+/// descending, ties by name ascending (see
+/// [`crate::momentum::rotation_rank`]).
+///
+/// Edge policy follows the momentum module: no full lookback scores
+/// `0.0`, a zero benchmark denominator is `0.0` (L-1), and a non-finite
+/// score is emitted as `null` (NS-23), never a finite substitute.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct MomentumWidget;
+
+impl Widget for MomentumWidget {
+    fn name(&self) -> &'static str {
+        MOMENTUM_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let benchmark = f64_array(input, "benchmark")?;
+        let window = usize_field(input, "window")?;
+        let asset = input
+            .get("asset")
+            .ok_or_else(|| WidgetError::MalformedInput("missing `asset`".to_string()))?;
+        let items = asset
+            .as_array()
+            .ok_or_else(|| WidgetError::MalformedInput("`asset` must be an array".to_string()))?;
+        let assets: Vec<(String, Vec<f64>)> = if !items.is_empty()
+            && items.iter().all(Value::is_number)
+        {
+            let prices: Vec<f64> = serde_json::from_value(asset.clone()).map_err(|err| {
+                WidgetError::MalformedInput(format!("`asset` must be an array of numbers: {err}"))
+            })?;
+            vec![("asset".to_string(), prices)]
+        } else {
+            let mut named: Vec<(String, Vec<f64>)> = Vec::with_capacity(items.len());
+            for item in items {
+                let parsed: NamedAsset = serde_json::from_value(item.clone()).map_err(|err| {
+                    WidgetError::MalformedInput(format!(
+                        "`asset` entries must be {{name, prices}}: {err}"
+                    ))
+                })?;
+                if named.iter().any(|(name, _)| name == &parsed.name) {
+                    return Err(WidgetError::MalformedInput(format!(
+                        "duplicate asset name: {}",
+                        parsed.name
+                    )));
+                }
+                named.push((parsed.name, parsed.prices));
+            }
+            named
+        };
+        let refs: Vec<(&str, &[f64])> = assets
+            .iter()
+            .map(|(name, prices)| (name.as_str(), prices.as_slice()))
+            .collect();
+        let ranking = crate::momentum::rotation_rank(&refs, &benchmark, window);
+        let rows: Vec<Value> = ranking
+            .into_iter()
+            .map(|(name, score)| Value::Array(vec![Value::from(name), json_number(score)]))
+            .collect();
+        let mut output = Map::new();
+        output.insert("ranking".to_string(), Value::Array(rows));
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// The Fama-French factor-regression widget (A-03 surface): wraps
+/// [`crate::factor_regression::regress`].
+///
+/// Input: `{"returns": [number, ...],
+/// "factors": {"mkt_rf": [...], "smb": [...], "hml": [...]}}`, all
+/// four series the same length. `returns` is the dependent series
+/// (excess return); the factors are aligned by index.
+///
+/// Output: `{"alpha": number, "beta_mkt": number, "beta_smb": number,
+/// "beta_hml": number, "r2": number, "n": integer}`.
+///
+/// Malformed input covers mismatched lengths, fewer than four rows, and
+/// collinear factors (the typed regression error is surfaced in the
+/// message). Non-finite coefficients are emitted as `null` (NS-23).
+#[derive(Debug, Default, Clone, Copy)]
+pub struct FactorRegressionWidget;
+
+impl Widget for FactorRegressionWidget {
+    fn name(&self) -> &'static str {
+        FACTOR_REGRESSION_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let returns = f64_array(input, "returns")?;
+        let factors = input
+            .get("factors")
+            .and_then(Value::as_object)
+            .ok_or_else(|| WidgetError::MalformedInput("missing `factors` object".to_string()))?;
+        let factor = |name: &str| -> Result<Vec<f64>, WidgetError> {
+            let value = factors
+                .get(name)
+                .ok_or_else(|| WidgetError::MalformedInput(format!("missing `factors.{name}`")))?;
+            serde_json::from_value(value.clone()).map_err(|err| {
+                WidgetError::MalformedInput(format!(
+                    "`factors.{name}` must be an array of numbers: {err}"
+                ))
+            })
+        };
+        let mkt_rf = factor("mkt_rf")?;
+        let smb = factor("smb")?;
+        let hml = factor("hml")?;
+        let n = returns.len();
+        for (name, series) in [("mkt_rf", &mkt_rf), ("smb", &smb), ("hml", &hml)] {
+            if series.len() != n {
+                return Err(WidgetError::MalformedInput(format!(
+                    "`factors.{name}` has {} values for {n} returns",
+                    series.len()
+                )));
+            }
+        }
+        let rows: Vec<crate::factor_regression::RegressionRow> = (0..n)
+            .map(|i| crate::factor_regression::RegressionRow {
+                date: i as i64,
+                y: returns[i],
+                mkt: mkt_rf[i],
+                smb: smb[i],
+                hml: hml[i],
+            })
+            .collect();
+        let ols = crate::factor_regression::regress(&rows).map_err(|err| {
+            WidgetError::MalformedInput(format!("factor regression failed: {err:?}"))
+        })?;
+        let mut output = Map::new();
+        output.insert("alpha".to_string(), json_number(ols.beta[0]));
+        output.insert("beta_mkt".to_string(), json_number(ols.beta[1]));
+        output.insert("beta_smb".to_string(), json_number(ols.beta[2]));
+        output.insert("beta_hml".to_string(), json_number(ols.beta[3]));
+        output.insert("r2".to_string(), json_number(ols.r2));
+        output.insert("n".to_string(), Value::from(ols.n as u64));
         Ok(WidgetOutput::new(Value::Object(output)))
     }
 }

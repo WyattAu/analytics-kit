@@ -16,6 +16,8 @@ import math
 import sys
 from pathlib import Path
 
+from momentum_reference import momentum_signal, rotation_rank
+
 FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 
 TRADING_DAYS = 252.0
@@ -149,6 +151,59 @@ ROLLING_CASES = [
 ]
 
 
+def momentum_widget(case):
+    asset = case["asset"]
+    if asset and all(isinstance(x, (int, float)) for x in asset):
+        assets = {"asset": [float(x) for x in asset]}
+    else:
+        assets = {entry["name"]: entry["prices"] for entry in asset}
+    return {"ranking": rotation_rank(assets, case["benchmark"], case["window"])}
+
+
+def solve(matrix, vector):
+    """Gaussian elimination with partial pivoting (square system)."""
+    k = len(vector)
+    a = [row[:] + [vector[i]] for i, row in enumerate(matrix)]
+    for col in range(k):
+        piv = max(range(col, k), key=lambda r: abs(a[r][col]))
+        if abs(a[piv][col]) < 1e-14:
+            raise ValueError("singular")
+        a[col], a[piv] = a[piv], a[col]
+        pv = a[col][col]
+        for r in range(k):
+            if r != col and a[r][col] != 0.0:
+                factor = a[r][col] / pv
+                for c in range(col, k + 1):
+                    a[r][c] -= factor * a[col][c]
+    return [a[i][k] / a[i][i] for i in range(k)]
+
+
+def factor_regression_widget(case):
+    returns = case["returns"]
+    mkt = case["factors"]["mkt_rf"]
+    smb = case["factors"]["smb"]
+    hml = case["factors"]["hml"]
+    n = len(returns)
+    assert len(mkt) == len(smb) == len(hml) == n
+    x = [[1.0, m, s, h] for m, s, h in zip(mkt, smb, hml)]
+    k = 4
+    xtx = [[sum(x[r][i] * x[r][j] for r in range(n)) for j in range(k)] for i in range(k)]
+    xty = [sum(x[r][i] * returns[r] for r in range(n)) for i in range(k)]
+    beta = solve(xtx, xty)
+    y_mean = sum(returns) / n
+    tss = sum((y - y_mean) ** 2 for y in returns)
+    rss = sum((returns[r] - sum(beta[i] * x[r][i] for i in range(k))) ** 2 for r in range(n))
+    r2 = 1.0 - rss / tss if tss > 0 else 1.0
+    return {
+        "alpha": beta[0],
+        "beta_mkt": beta[1],
+        "beta_smb": beta[2],
+        "beta_hml": beta[3],
+        "r2": r2,
+        "n": n,
+    }
+
+
 def envelope(name, reference, tolerance, cases):
     return {
         "fmt": "estate.data",
@@ -206,10 +261,127 @@ def rolling_envelope():
     )
 
 
+BENCHMARK = [100.0, 101.0, 100.5, 102.0, 103.0, 102.5]
+
+MOMENTUM_CASES = [
+    {
+        "name": "single-flat-asset",
+        "asset": [100.0, 103.0, 101.0, 108.0, 111.0, 109.0],
+        "benchmark": BENCHMARK,
+        "window": 3,
+    },
+    {
+        "name": "sector-rotation",
+        "asset": [
+            {"name": "tech", "prices": [100.0, 103.0, 101.0, 108.0, 111.0, 109.0]},
+            {"name": "energy", "prices": [50.0, 51.0, 52.0, 54.0, 53.0, 56.0]},
+            {"name": "health", "prices": [80.0, 79.0, 81.0, 80.0, 82.0, 81.0]},
+        ],
+        "benchmark": BENCHMARK,
+        "window": 3,
+    },
+    {
+        "name": "tie-by-name",
+        "asset": [
+            {"name": "zeta", "prices": [10.0, 11.0, 12.0, 13.0]},
+            {"name": "alpha", "prices": [10.0, 11.0, 12.0, 13.0]},
+        ],
+        "benchmark": [10.0, 10.5, 11.0, 11.5],
+        "window": 2,
+    },
+    {
+        "name": "window-longer-than-series",
+        "asset": [
+            {"name": "b", "prices": [10.0, 11.0]},
+            {"name": "a", "prices": [10.0, 12.0]},
+        ],
+        "benchmark": [10.0, 10.5],
+        "window": 5,
+    },
+    {
+        "name": "zero-benchmark-price",
+        "asset": [10.0, 11.0, 12.0, 13.0],
+        "benchmark": [10.0, 0.0, 12.0, 13.0],
+        "window": 2,
+    },
+]
+
+FACTOR_CASES = [
+    {
+        "name": "exact-loadings",
+        "returns": [
+            0.01 + 1.2 * 0.02 - 0.3 * 0.01 + 0.5 * 0.015,
+            0.01 + 1.2 * -0.01 - 0.3 * 0.02 + 0.5 * -0.005,
+            0.01 + 1.2 * 0.03 - 0.3 * 0.0 + 0.5 * 0.01,
+            0.01 + 1.2 * 0.0 - 0.3 * -0.01 + 0.5 * 0.02,
+            0.01 + 1.2 * 0.015 - 0.3 * 0.005 + 0.5 * -0.01,
+            0.01 + 1.2 * -0.02 - 0.3 * 0.01 + 0.5 * 0.0,
+        ],
+        "factors": {
+            "mkt_rf": [0.02, -0.01, 0.03, 0.0, 0.015, -0.02],
+            "smb": [0.015, -0.005, 0.01, 0.02, -0.01, 0.0],
+            "hml": [0.01, 0.02, 0.0, -0.01, 0.005, 0.01],
+        },
+    },
+    {
+        "name": "noisy",
+        "returns": [0.012, -0.004, 0.021, 0.003, -0.011, 0.017, 0.006, -0.008],
+        "factors": {
+            "mkt_rf": [0.01, -0.005, 0.018, 0.002, -0.009, 0.014, 0.004, -0.006],
+            "smb": [0.004, -0.002, 0.006, 0.001, -0.003, 0.005, 0.002, -0.001],
+            "hml": [-0.003, 0.002, -0.005, 0.001, 0.004, -0.002, 0.0, 0.003],
+        },
+    },
+]
+
+
+def momentum_envelope():
+    cases = [
+        {
+            "name": case["name"],
+            "input": {
+                "asset": case["asset"],
+                "benchmark": case["benchmark"],
+                "window": case["window"],
+            },
+            "expected": momentum_widget(case),
+        }
+        for case in MOMENTUM_CASES
+    ]
+    return envelope(
+        "widget-momentum",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 1e-12, "rtol": 1e-12},
+        cases,
+    )
+
+
+def factor_regression_envelope():
+    cases = [
+        {
+            "name": case["name"],
+            "input": {
+                "returns": case["returns"],
+                "factors": case["factors"],
+            },
+            "expected": factor_regression_widget(case),
+        }
+        for case in FACTOR_CASES
+    ]
+    return envelope(
+        "widget-factor-regression",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 1e-10, "rtol": 1e-10},
+        cases,
+    )
+
+
 def main():
     envelopes = {
         "widget-hhi.json": hhi_envelope(),
         "widget-rolling-beta.json": rolling_envelope(),
+        "widget-momentum.json": momentum_envelope(),
+        "widget-factor-regression.json": factor_regression_envelope(),
     }
     if "--write" in sys.argv:
         for name, value in envelopes.items():

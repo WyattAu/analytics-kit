@@ -1,0 +1,222 @@
+{
+ "data": {
+  "cases": [
+   {
+    "expected": {
+     "ranking": [
+      [
+       "asset",
+       0.058150205264429156
+      ]
+     ]
+    },
+    "input": {
+     "asset": [
+      100.0,
+      103.0,
+      101.0,
+      108.0,
+      111.0,
+      109.0
+     ],
+     "benchmark": [
+      100.0,
+      101.0,
+      100.5,
+      102.0,
+      103.0,
+      102.5
+     ],
+     "window": 3
+    },
+    "name": "single-flat-asset"
+   },
+   {
+    "expected": {
+     "ranking": [
+      [
+       "tech",
+       0.058150205264429156
+      ],
+      [
+       "energy",
+       0.05590994371482183
+      ],
+      [
+       "health",
+       -0.019512195121951126
+      ]
+     ]
+    },
+    "input": {
+     "asset": [
+      {
+       "name": "tech",
+       "prices": [
+        100.0,
+        103.0,
+        101.0,
+        108.0,
+        111.0,
+        109.0
+       ]
+      },
+      {
+       "name": "energy",
+       "prices": [
+        50.0,
+        51.0,
+        52.0,
+        54.0,
+        53.0,
+        56.0
+       ]
+      },
+      {
+       "name": "health",
+       "prices": [
+        80.0,
+        79.0,
+        81.0,
+        80.0,
+        82.0,
+        81.0
+       ]
+      }
+     ],
+     "benchmark": [
+      100.0,
+      101.0,
+      100.5,
+      102.0,
+      103.0,
+      102.5
+     ],
+     "window": 3
+    },
+    "name": "sector-rotation"
+   },
+   {
+    "expected": {
+     "ranking": [
+      [
+       "alpha",
+       0.07905138339920947
+      ],
+      [
+       "zeta",
+       0.07905138339920947
+      ]
+     ]
+    },
+    "input": {
+     "asset": [
+      {
+       "name": "zeta",
+       "prices": [
+        10.0,
+        11.0,
+        12.0,
+        13.0
+       ]
+      },
+      {
+       "name": "alpha",
+       "prices": [
+        10.0,
+        11.0,
+        12.0,
+        13.0
+       ]
+      }
+     ],
+     "benchmark": [
+      10.0,
+      10.5,
+      11.0,
+      11.5
+     ],
+     "window": 2
+    },
+    "name": "tie-by-name"
+   },
+   {
+    "expected": {
+     "ranking": [
+      [
+       "a",
+       0.0
+      ],
+      [
+       "b",
+       0.0
+      ]
+     ]
+    },
+    "input": {
+     "asset": [
+      {
+       "name": "b",
+       "prices": [
+        10.0,
+        11.0
+       ]
+      },
+      {
+       "name": "a",
+       "prices": [
+        10.0,
+        12.0
+       ]
+      }
+     ],
+     "benchmark": [
+      10.0,
+      10.5
+     ],
+     "window": 5
+    },
+    "name": "window-longer-than-series"
+   },
+   {
+    "expected": {
+     "ranking": [
+      [
+       "asset",
+       0.0
+      ]
+     ]
+    },
+    "input": {
+     "asset": [
+      10.0,
+      11.0,
+      12.0,
+      13.0
+     ],
+     "benchmark": [
+      10.0,
+      0.0,
+      12.0,
+      13.0
+     ],
+     "window": 2
+    },
+    "name": "zero-benchmark-price"
+   }
+  ],
+  "name": "widget-momentum",
+  "reference": {
+   "implementation": "python-reference",
+   "version": "1"
+  },
+  "tolerance": {
+   "atol": 1e-12,
+   "rtol": 1e-12
+  }
+ },
+ "fmt": "estate.data",
+ "kind": "quant.fixture.v1",
+ "updated_at": "2026-12-14T00:00:00Z",
+ "ver": 1
+}
