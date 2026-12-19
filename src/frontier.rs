@@ -373,6 +373,8 @@ pub fn tangency_portfolio(mu: &[f64], cov: &[Vec<f64>], rf: f64) -> Option<Tange
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(not(feature = "std"))]
+    use alloc::vec;
 
     fn sample() -> (Vec<f64>, Vec<Vec<f64>>) {
         (

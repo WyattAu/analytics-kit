@@ -1,6 +1,10 @@
 //! Golden-fixture tests (N-02): the expected values were computed by
 //! an independent reference implementation (python), stored as
 //! estate.data fixture envelopes, and compared here.
+//!
+//! Native-only: reads fixture JSON from disk, which wasmtime's default
+//! WASI p1 runner has no preopen for (io-lanes 2026-12-13).
+#![cfg(not(target_arch = "wasm32"))]
 
 use std::path::PathBuf;
 
