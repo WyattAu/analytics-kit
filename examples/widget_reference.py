@@ -19,8 +19,12 @@ import math
 import sys
 from pathlib import Path
 
+from attribution_reference import brinson
 from cf_var_reference import expected as cf_var_expected
+from frontier_reference import SPY_QQQ_AGG_COV, SPY_QQQ_AGG_MU, frontier_points
 from momentum_reference import rotation_rank
+from stress_reference import SCENARIOS as STRESS_SCENARIOS
+from stress_reference import replay as stress_replay
 
 FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 
@@ -494,6 +498,99 @@ STYLEBOX_CASES = [
 ]
 
 
+STRESS_CASES = [
+    {
+        "name": "balanced@gfc-2008",
+        "scenario": "gfc-2008",
+        "weights": {
+            "SPY": 0.40,
+            "QQQ": 0.15,
+            "AGG": 0.20,
+            "TLT": 0.05,
+            "GLD": 0.05,
+            "EFA": 0.10,
+            "HYG": 0.05,
+        },
+    },
+    {
+        "name": "all-equity@covid-2020",
+        "scenario": "covid-2020",
+        "weights": {"SPY": 0.50, "QQQ": 0.20, "EFA": 0.30},
+    },
+    {
+        "name": "short-market@rates-2022",
+        "scenario": "rates-2022",
+        "weights": {"SPY": -0.50, "AGG": 0.50, "TLT": 0.25},
+    },
+    {
+        "name": "partial-zero-fill@gfc-2008",
+        "scenario": "gfc-2008",
+        "weights": {"TLT": 0.50, "SPY": 0.25, "GLD": 0.25},
+    },
+    {"name": "empty-weights@covid-2020", "scenario": "covid-2020", "weights": {}},
+    {
+        "name": "all-zero@rates-2022",
+        "scenario": "rates-2022",
+        "weights": {asset: 0.0 for asset in ["SPY", "QQQ", "AGG", "TLT", "GLD", "EFA", "HYG"]},
+    },
+]
+
+
+def stress_widget(case):
+    """Align named weights with the scenario's assets, then replay."""
+    scenario = next(s for s in STRESS_SCENARIOS if s["name"] == case["scenario"])
+    weights = [case["weights"].get(asset, 0.0) for asset in scenario["assets"]]
+    return stress_replay(weights, scenario["shocks"])
+
+
+ATTRIBUTION_CASES = [
+    (
+        "morningstar-two-sector-worked-example",
+        [0.5, 0.5],
+        [0.4, 0.6],
+        [0.12, 0.01],
+        [0.10, 0.02],
+    ),
+    (
+        # A sector held only by the portfolio: benchmark weight 0.
+        "zero-benchmark-weight",
+        [0.3, 0.7],
+        [0.0, 1.0],
+        [0.05, 0.02],
+        [0.03, 0.01],
+    ),
+    (
+        # Sectors present on one side only, aligned to zero on the other.
+        "one-sided-sectors",
+        [1.0, 0.0],
+        [0.0, 1.0],
+        [0.04, 0.0],
+        [0.0, 0.02],
+    ),
+    ("zero-returns", [0.6, 0.4], [0.4, 0.6], [0.0, 0.0], [0.0, 0.0]),
+    ("empty-slices", [], [], [], []),
+]
+
+
+FRONTIER_CASES = [
+    ("spy-qqq-agg-5-points", SPY_QQQ_AGG_MU, SPY_QQQ_AGG_COV, 5),
+    ("two-asset-analytic", [0.10, 0.20], [[0.04, 0.02], [0.02, 0.09]], 4),
+    ("single-asset-3-points", [0.01], [[0.04]], 3),
+    (
+        "three-asset-1-point",
+        [0.05, 0.08, 0.03],
+        [[0.02, 0.006, 0.004], [0.006, 0.05, 0.01], [0.004, 0.01, 0.03]],
+        1,
+    ),
+    (
+        "three-asset-0-points",
+        [0.05, 0.08, 0.03],
+        [[0.02, 0.006, 0.004], [0.006, 0.05, 0.01], [0.004, 0.01, 0.03]],
+        0,
+    ),
+]
+
+
 def momentum_envelope():
     cases = [
         {
@@ -586,6 +683,62 @@ def stylebox_envelope():
     )
 
 
+def stress_envelope():
+    cases = [
+        {
+            "name": case["name"],
+            "input": {"weights": case["weights"], "scenario": case["scenario"]},
+            "expected": stress_widget(case),
+        }
+        for case in STRESS_CASES
+    ]
+    return envelope(
+        "widget-stress",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 1e-12, "rtol": 1e-12},
+        cases,
+    )
+
+
+def attribution_envelope():
+    cases = [
+        {
+            "name": name,
+            "input": {
+                "portfolio_weights": pw,
+                "benchmark_weights": bw,
+                "portfolio_returns": pr,
+                "benchmark_returns": br,
+            },
+            "expected": brinson(pw, bw, pr, br),
+        }
+        for name, pw, bw, pr, br in ATTRIBUTION_CASES
+    ]
+    return envelope(
+        "widget-attribution",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 1e-12, "rtol": 1e-12},
+        cases,
+    )
+
+
+def frontier_envelope():
+    cases = [
+        {
+            "name": name,
+            "input": {"mu": mu, "cov": cov, "n_points": n_points},
+            "expected": {"points": frontier_points(mu, cov, n_points)},
+        }
+        for name, mu, cov, n_points in FRONTIER_CASES
+    ]
+    return envelope(
+        "widget-frontier",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 1e-12, "rtol": 1e-12},
+        cases,
+    )
+
+
 def main():
     envelopes = {
         "widget-hhi.json": hhi_envelope(),
@@ -595,6 +748,9 @@ def main():
         "widget-tail-var.json": tail_var_envelope(),
         "widget-omega.json": omega_envelope(),
         "widget-stylebox.json": stylebox_envelope(),
+        "widget-stress.json": stress_envelope(),
+        "widget-attribution.json": attribution_envelope(),
+        "widget-frontier.json": frontier_envelope(),
     }
     if "--write" in sys.argv:
         for name, value in envelopes.items():

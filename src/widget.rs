@@ -10,8 +10,11 @@
 //! (wraps [`crate::momentum::rotation_rank`]), [`FactorRegressionWidget`]
 //! (wraps [`crate::factor_regression::regress`]), [`TailVarWidget`]
 //! (wraps [`crate::tail::cornish_fisher_var`]), [`OmegaWidget`] (wraps
-//! [`crate::omega::omega_surface`]), and [`StyleBoxWidget`] (wraps
-//! [`crate::stylebox::classify`]).
+//! [`crate::omega::omega_surface`]), [`StyleBoxWidget`] (wraps
+//! [`crate::stylebox::classify`]), [`StressWidget`] (wraps
+//! [`crate::stress::replay`]), [`AttributionWidget`] (wraps
+//! [`crate::attribution::brinson`]), and [`FrontierWidget`] (wraps
+//! [`crate::frontier::frontier_points`]).
 //!
 //! ## Serialization contract
 //!
@@ -61,6 +64,15 @@ pub const OMEGA_WIDGET: &str = "omega";
 
 /// Stable name of the style-box widget.
 pub const STYLEBOX_WIDGET: &str = "stylebox";
+
+/// Stable name of the historical stress-replay widget.
+pub const STRESS_WIDGET: &str = "stress";
+
+/// Stable name of the Brinson attribution widget.
+pub const ATTRIBUTION_WIDGET: &str = "attribution";
+
+/// Stable name of the efficient-frontier widget.
+pub const FRONTIER_WIDGET: &str = "frontier";
 
 /// DOJ band: HHI below 1500 (on the 0-10,000 scale).
 pub const DOJ_UNCONCENTRATED: &str = "unconcentrated";
@@ -225,6 +237,9 @@ impl WidgetRegistry {
         let _ = registry.register(Box::new(TailVarWidget));
         let _ = registry.register(Box::new(OmegaWidget));
         let _ = registry.register(Box::new(StyleBoxWidget));
+        let _ = registry.register(Box::new(StressWidget));
+        let _ = registry.register(Box::new(AttributionWidget));
+        let _ = registry.register(Box::new(FrontierWidget));
         registry
     }
 
@@ -847,6 +862,198 @@ impl Widget for StyleBoxWidget {
             Value::Array(vec![Value::from(size as u64), Value::from(style as u64)]),
         );
         output.insert("name".to_string(), Value::from(classified.name()));
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// The historical stress-replay widget (A-08 surface): wraps
+/// [`crate::stress::replay`].
+///
+/// Input: `{"weights": {"<asset>": number, ...}, "scenario":
+/// "gfc-2008" | "covid-2020" | "rates-2022"}`. Weights are return-space
+/// exposures keyed by the scenario's asset names; an asset the portfolio
+/// does not mention is zero-filled, and a name the scenario does not
+/// cover is malformed input. Negative weights (shorts) are accepted.
+///
+/// Output: `{"portfolio_shock": number, "per_asset_contribution":
+/// [number, ...], "worst_asset": integer | null, "drawdown_class":
+/// string}`, contributions in the scenario's asset order.
+///
+/// Edge policy: an empty `weights` object is the all-zero portfolio, a
+/// defined replay (zero shock, `worst_asset` 0 for a non-empty
+/// scenario), never an error. A non-finite weight (including a JSON
+/// literal that parses to infinity) is rejected by the stress module
+/// (NS-23) as malformed input, never propagated.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct StressWidget;
+
+impl Widget for StressWidget {
+    fn name(&self) -> &'static str {
+        STRESS_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let scenario_name = input
+            .get("scenario")
+            .and_then(Value::as_str)
+            .ok_or_else(|| WidgetError::MalformedInput("missing `scenario`".to_string()))?;
+        let scenario = match scenario_name {
+            "gfc-2008" => crate::stress::gfc_2008(),
+            "covid-2020" => crate::stress::covid_2020(),
+            "rates-2022" => crate::stress::rates_2022(),
+            other => {
+                return Err(WidgetError::MalformedInput(format!(
+                    "unknown `scenario`: {other}"
+                )))
+            }
+        };
+        let weights_value = input
+            .get("weights")
+            .ok_or_else(|| WidgetError::MalformedInput("missing `weights`".to_string()))?;
+        let weights: BTreeMap<String, f64> = serde_json::from_value(weights_value.clone())
+            .map_err(|err| {
+                WidgetError::MalformedInput(format!(
+                    "`weights` must be an object of numbers: {err}"
+                ))
+            })?;
+        for name in weights.keys() {
+            if scenario.index_of(name).is_none() {
+                return Err(WidgetError::MalformedInput(format!(
+                    "`weights` names {name}, which scenario {} does not cover",
+                    scenario.name
+                )));
+            }
+        }
+        let aligned: Vec<f64> = scenario
+            .assets
+            .iter()
+            .map(|asset| weights.get(*asset).copied().unwrap_or(0.0))
+            .collect();
+        let result = crate::stress::replay(&aligned, &scenario)
+            .map_err(|err| WidgetError::MalformedInput(format!("stress replay failed: {err}")))?;
+        let mut output = Map::new();
+        output.insert(
+            "portfolio_shock".to_string(),
+            json_number(result.portfolio_shock),
+        );
+        output.insert(
+            "per_asset_contribution".to_string(),
+            Value::Array(
+                result
+                    .per_asset_contribution
+                    .into_iter()
+                    .map(json_number)
+                    .collect(),
+            ),
+        );
+        output.insert(
+            "worst_asset".to_string(),
+            result
+                .worst_asset
+                .map_or(Value::Null, |index| Value::from(index as u64)),
+        );
+        output.insert(
+            "drawdown_class".to_string(),
+            Value::from(result.drawdown_class.as_str()),
+        );
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// The Brinson-Fachler attribution widget (A-09 surface): wraps
+/// [`crate::attribution::brinson`].
+///
+/// Input: `{"portfolio_weights": [...], "benchmark_weights": [...],
+/// "portfolio_returns": [...], "benchmark_returns": [...]}`, all four
+/// slices index-aligned and the same length.
+///
+/// Output: `{"allocation": number, "selection": number, "interaction":
+/// number, "total_active": number, "portfolio_return": number,
+/// "benchmark_return": number}`.
+///
+/// Edge policy follows the attribution module: empty slices are defined
+/// (every effect is the empty sum, `0.0`); a zero benchmark weight is
+/// safe (no division); negative weights (shorts) are accepted; a length
+/// mismatch and any NaN or infinity are malformed input (NS-23), never
+/// propagated. A non-finite field is emitted as `null` (NS-23), never a
+/// finite substitute.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct AttributionWidget;
+
+impl Widget for AttributionWidget {
+    fn name(&self) -> &'static str {
+        ATTRIBUTION_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let portfolio_weights = f64_array(input, "portfolio_weights")?;
+        let benchmark_weights = f64_array(input, "benchmark_weights")?;
+        let portfolio_returns = f64_array(input, "portfolio_returns")?;
+        let benchmark_returns = f64_array(input, "benchmark_returns")?;
+        let brinson = crate::attribution::brinson(
+            &portfolio_weights,
+            &benchmark_weights,
+            &portfolio_returns,
+            &benchmark_returns,
+        )
+        .map_err(|err| WidgetError::MalformedInput(format!("attribution failed: {err}")))?;
+        let mut output = Map::new();
+        for (key, value) in [
+            ("allocation", brinson.allocation),
+            ("selection", brinson.selection),
+            ("interaction", brinson.interaction),
+            ("total_active", brinson.total_active),
+            ("portfolio_return", brinson.portfolio_return),
+            ("benchmark_return", brinson.benchmark_return),
+        ] {
+            output.insert(key.to_string(), json_number(value));
+        }
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// The efficient-frontier widget (A-10 surface): wraps
+/// [`crate::frontier::frontier_points`].
+///
+/// Input: `{"mu": [number, ...], "cov": [[number, ...], ...],
+/// "n_points": integer}` with `cov` an `n x n` covariance matrix.
+///
+/// Output: `{"points": [[risk, return], ...]}` with `risk` the portfolio
+/// standard deviation and `return` the expected return, sampled evenly
+/// over the efficient half of the frontier.
+///
+/// Edge policy follows the frontier module: `n_points` 0 is defined (an
+/// empty point list) and 1 is the minimum-variance point; an empty `mu`,
+/// a covariance that is not `n x n`, a singular covariance (L-1: the
+/// solve is refused), a NaN or infinity (NS-23), or a degenerate
+/// frontier are malformed input carrying the module's error in the
+/// message. A non-finite point is emitted as `null` (NS-23), never a
+/// finite substitute.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct FrontierWidget;
+
+impl Widget for FrontierWidget {
+    fn name(&self) -> &'static str {
+        FRONTIER_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let mu = f64_array(input, "mu")?;
+        let cov_value = input
+            .get("cov")
+            .ok_or_else(|| WidgetError::MalformedInput("missing `cov`".to_string()))?;
+        let cov: Vec<Vec<f64>> = serde_json::from_value(cov_value.clone()).map_err(|err| {
+            WidgetError::MalformedInput(format!("`cov` must be a matrix of numbers: {err}"))
+        })?;
+        let n_points = usize_field(input, "n_points")?;
+        let points = crate::frontier::frontier_points(&mu, &cov, n_points)
+            .map_err(|err| WidgetError::MalformedInput(format!("frontier failed: {err}")))?;
+        let points: Vec<Value> = points
+            .into_iter()
+            .map(|(risk, ret)| Value::Array(vec![json_number(risk), json_number(ret)]))
+            .collect();
+        let mut output = Map::new();
+        output.insert("points".to_string(), Value::Array(points));
         Ok(WidgetOutput::new(Value::Object(output)))
     }
 }

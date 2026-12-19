@@ -1,8 +1,9 @@
 //! Widget contract tests (WS-D): registry behavior, deterministic
-//! serialization, and the drawdown widget's golden-fixture conformance.
+//! serialization, and the built-in widgets' golden-fixture conformance.
 //!
-//! The fixture is embedded with `include_str!` so this test binary also
-//! runs under wasmtime (`wasm32-wasip1`) with no preopened filesystem.
+//! The fixtures are embedded with `include_str!` so this test binary
+//! also runs under wasmtime (`wasm32-wasip1`) with no preopened
+//! filesystem.
 #![cfg(feature = "json")]
 
 use analytics_kit::fixtures::{Fixture, Reference, Tolerance};
@@ -20,6 +21,9 @@ const FACTOR_FIXTURE: &str = include_str!("fixtures/widget-factor-regression.jso
 const TAIL_VAR_FIXTURE: &str = include_str!("fixtures/widget-tail-var.json");
 const OMEGA_FIXTURE: &str = include_str!("fixtures/widget-omega.json");
 const STYLEBOX_FIXTURE: &str = include_str!("fixtures/widget-stylebox.json");
+const STRESS_FIXTURE: &str = include_str!("fixtures/widget-stress.json");
+const ATTRIBUTION_FIXTURE: &str = include_str!("fixtures/widget-attribution.json");
+const FRONTIER_FIXTURE: &str = include_str!("fixtures/widget-frontier.json");
 
 fn drawdown_fixture() -> Fixture {
     Fixture::from_json_str(DRAWDOWN_FIXTURE).expect("widget fixture envelope")
@@ -212,6 +216,70 @@ fn stylebox_widget_replays_golden_fixture_at_100_percent() {
 }
 
 #[test]
+fn stress_widget_replays_golden_fixture_at_100_percent() {
+    let fixture = Fixture::from_json_str(STRESS_FIXTURE).expect("stress fixture envelope");
+    let registry = builtin_registry();
+    let report = fixture
+        .replay(|input| {
+            registry
+                .compute("stress", &WidgetInput::new(input.clone()))
+                .map(WidgetOutput::into_value)
+        })
+        .expect("replay");
+    assert!(
+        report.is_fully_conformant(),
+        "{report}: {:#?}",
+        report.mismatches()
+    );
+    assert_eq!(report.conformance_pct(), 100.0, "{report}");
+    assert_eq!(report.cases(), 6);
+    assert!(report.comparisons() > 0);
+}
+
+#[test]
+fn attribution_widget_replays_golden_fixture_at_100_percent() {
+    let fixture =
+        Fixture::from_json_str(ATTRIBUTION_FIXTURE).expect("attribution fixture envelope");
+    let registry = builtin_registry();
+    let report = fixture
+        .replay(|input| {
+            registry
+                .compute("attribution", &WidgetInput::new(input.clone()))
+                .map(WidgetOutput::into_value)
+        })
+        .expect("replay");
+    assert!(
+        report.is_fully_conformant(),
+        "{report}: {:#?}",
+        report.mismatches()
+    );
+    assert_eq!(report.conformance_pct(), 100.0, "{report}");
+    assert_eq!(report.cases(), 5);
+    assert!(report.comparisons() > 0);
+}
+
+#[test]
+fn frontier_widget_replays_golden_fixture_at_100_percent() {
+    let fixture = Fixture::from_json_str(FRONTIER_FIXTURE).expect("frontier fixture envelope");
+    let registry = builtin_registry();
+    let report = fixture
+        .replay(|input| {
+            registry
+                .compute("frontier", &WidgetInput::new(input.clone()))
+                .map(WidgetOutput::into_value)
+        })
+        .expect("replay");
+    assert!(
+        report.is_fully_conformant(),
+        "{report}: {:#?}",
+        report.mismatches()
+    );
+    assert_eq!(report.conformance_pct(), 100.0, "{report}");
+    assert_eq!(report.cases(), 5);
+    assert!(report.comparisons() > 0);
+}
+
+#[test]
 fn widget_fixtures_are_harness_recorded() {
     // Every checked-in widget fixture is a recorded N-02 payload:
     // rebuilding it through the recorder reproduces the same data block.
@@ -224,6 +292,9 @@ fn widget_fixtures_are_harness_recorded() {
         TAIL_VAR_FIXTURE,
         OMEGA_FIXTURE,
         STYLEBOX_FIXTURE,
+        STRESS_FIXTURE,
+        ATTRIBUTION_FIXTURE,
+        FRONTIER_FIXTURE,
     ] {
         let raw: Value = serde_json::from_str(text).expect("fixture json");
         let data = &raw["data"];
@@ -272,12 +343,15 @@ fn registry_rejects_duplicate_names() {
     assert_eq!(
         registry.names(),
         vec![
+            "attribution",
             "drawdown",
             "factor-regression",
+            "frontier",
             "hhi",
             "momentum",
             "omega",
             "rolling-beta",
+            "stress",
             "stylebox",
             "tail-var"
         ]
@@ -756,4 +830,210 @@ fn stylebox_widget_threshold_boundaries_are_inclusive_outward() {
         assert_eq!(value["cell"], cell);
         assert_eq!(value["name"], json!(name));
     }
+}
+
+#[test]
+fn stress_widget_rejects_malformed_input() {
+    let registry = builtin_registry();
+    for input in [
+        json!({}),
+        json!({"weights": {"SPY": 0.5}}),
+        json!({"scenario": "gfc-2008"}),
+        json!({"scenario": "dot-com-2000", "weights": {"SPY": 0.5}}),
+        json!({"scenario": "gfc-2008", "weights": [0.5]}),
+        json!({"scenario": "gfc-2008", "weights": {"SPY": "nope"}}),
+        json!({"scenario": "gfc-2008", "weights": {"SPY": null}}),
+        json!({"scenario": "gfc-2008", "weights": {"NOT_AN_ASSET": 0.5}}),
+    ] {
+        let err = registry
+            .compute("stress", &WidgetInput::new(input))
+            .expect_err("malformed");
+        assert!(
+            matches!(err, WidgetError::MalformedInput(_)),
+            "unexpected: {err}"
+        );
+    }
+    // JSON cannot carry a non-finite number: an overflowing literal is
+    // already rejected at the parse boundary (NS-23).
+    assert!(
+        WidgetInput::from_json_str(r#"{"scenario":"gfc-2008","weights":{"SPY":1e999}}"#).is_err()
+    );
+}
+
+#[test]
+fn stress_widget_non_finite_result_is_null() {
+    let registry = builtin_registry();
+    // Finite exposures whose weighted shocks overflow the sum: JSON has
+    // no infinity, so the shock is emitted as null (NS-23), never a
+    // finite substitute.
+    let output = registry
+        .compute(
+            "stress",
+            &WidgetInput::new(json!({
+                "scenario": "gfc-2008",
+                "weights": {"SPY": 1.7e308, "EFA": 1.7e308}
+            })),
+        )
+        .expect("defined: finite inputs");
+    assert_eq!(output.as_value()["portfolio_shock"], json!(null));
+    let text = output.to_json_string();
+    assert!(!text.contains("inf"));
+    assert!(!text.contains("NaN"));
+}
+
+#[test]
+fn stress_widget_empty_weights_is_the_zero_portfolio() {
+    let registry = builtin_registry();
+    let output = registry
+        .compute(
+            "stress",
+            &WidgetInput::new(json!({"scenario": "rates-2022", "weights": {}})),
+        )
+        .expect("defined");
+    let value = output.as_value();
+    assert_eq!(value["portfolio_shock"], json!(0.0));
+    assert_eq!(value["worst_asset"], json!(0));
+    assert_eq!(value["drawdown_class"], json!("no-loss"));
+    let contributions = value["per_asset_contribution"]
+        .as_array()
+        .expect("contributions array");
+    assert_eq!(contributions.len(), 7);
+    assert!(contributions.iter().all(|c| c.as_f64() == Some(0.0)));
+}
+
+#[test]
+fn attribution_widget_rejects_malformed_input() {
+    let registry = builtin_registry();
+    for input in [
+        json!({}),
+        json!({"portfolio_weights": [0.5, 0.5]}),
+        json!({
+            "portfolio_weights": [0.5, 0.5],
+            "benchmark_weights": [0.4, 0.6],
+            "portfolio_returns": [0.12, 0.01]
+        }),
+        json!({
+            "portfolio_weights": [0.5],
+            "benchmark_weights": [0.4, 0.6],
+            "portfolio_returns": [0.12, 0.01],
+            "benchmark_returns": [0.10, 0.02]
+        }),
+        json!({
+            "portfolio_weights": [0.5, null],
+            "benchmark_weights": [0.4, 0.6],
+            "portfolio_returns": [0.12, 0.01],
+            "benchmark_returns": [0.10, 0.02]
+        }),
+    ] {
+        let err = registry
+            .compute("attribution", &WidgetInput::new(input))
+            .expect_err("malformed");
+        assert!(
+            matches!(err, WidgetError::MalformedInput(_)),
+            "unexpected: {err}"
+        );
+    }
+    // JSON cannot carry a non-finite number: an overflowing literal is
+    // already rejected at the parse boundary (NS-23).
+    assert!(WidgetInput::from_json_str(
+        r#"{"portfolio_weights":[1e999],"benchmark_weights":[1.0],"portfolio_returns":[0.1],"benchmark_returns":[0.1]}"#,
+    )
+    .is_err());
+}
+
+#[test]
+fn attribution_widget_non_finite_results_are_null() {
+    let registry = builtin_registry();
+    // Finite inputs whose products overflow: JSON has no NaN or
+    // infinity, so the affected fields are emitted as null (NS-23),
+    // never a finite substitute.
+    let output = registry
+        .compute(
+            "attribution",
+            &WidgetInput::new(json!({
+                "portfolio_weights": [1e308, 1e308],
+                "benchmark_weights": [1e308, 1e308],
+                "portfolio_returns": [1e308, 1e308],
+                "benchmark_returns": [1e308, 1e308]
+            })),
+        )
+        .expect("defined: finite inputs");
+    assert_eq!(output.as_value()["total_active"], json!(null));
+    let text = output.to_json_string();
+    assert!(!text.contains("inf"));
+    assert!(!text.contains("NaN"));
+}
+
+#[test]
+fn attribution_widget_empty_slices_are_zero() {
+    let registry = builtin_registry();
+    let output = registry
+        .compute(
+            "attribution",
+            &WidgetInput::new(json!({
+                "portfolio_weights": [],
+                "benchmark_weights": [],
+                "portfolio_returns": [],
+                "benchmark_returns": []
+            })),
+        )
+        .expect("defined");
+    for key in [
+        "allocation",
+        "selection",
+        "interaction",
+        "total_active",
+        "portfolio_return",
+        "benchmark_return",
+    ] {
+        assert_eq!(output.as_value()[key], json!(0.0), "{key}");
+    }
+}
+
+#[test]
+fn frontier_widget_rejects_malformed_input() {
+    let registry = builtin_registry();
+    for input in [
+        json!({}),
+        json!({"mu": [], "cov": [], "n_points": 5}),
+        json!({"mu": [0.1, 0.2], "cov": [[0.04, 0.02]], "n_points": 5}),
+        json!({"mu": [0.1, 0.2], "cov": [[0.04, 0.02], [0.02, 0.09]]}),
+        json!({"mu": [0.1, 0.2], "cov": [[0.04, 0.02], [0.02, 0.09]], "n_points": -1}),
+        json!({"mu": [0.1, 0.2], "cov": [[0.04, 0.02], [0.02, 0.09]], "n_points": 2.5}),
+        json!({"mu": [0.1, null], "cov": [[0.04, 0.02], [0.02, 0.09]], "n_points": 5}),
+        // singular covariance: the solve is refused (L-1)
+        json!({"mu": [0.1, 0.2], "cov": [[1.0, 1.0], [1.0, 1.0]], "n_points": 5}),
+        // degenerate frontier: constant mu
+        json!({"mu": [0.05, 0.05], "cov": [[0.04, 0.0], [0.0, 0.09]], "n_points": 5}),
+    ] {
+        let err = registry
+            .compute("frontier", &WidgetInput::new(input))
+            .expect_err("malformed");
+        assert!(
+            matches!(err, WidgetError::MalformedInput(_)),
+            "unexpected: {err}"
+        );
+    }
+    // JSON cannot carry a non-finite number: an overflowing literal is
+    // already rejected at the parse boundary (NS-23).
+    assert!(WidgetInput::from_json_str(
+        r#"{"mu":[1e999,0.2],"cov":[[0.04,0.02],[0.02,0.09]],"n_points":5}"#,
+    )
+    .is_err());
+}
+
+#[test]
+fn frontier_widget_n_points_zero_is_empty() {
+    let registry = builtin_registry();
+    let output = registry
+        .compute(
+            "frontier",
+            &WidgetInput::new(json!({
+                "mu": [0.05, 0.08],
+                "cov": [[0.02, 0.006], [0.006, 0.05]],
+                "n_points": 0
+            })),
+        )
+        .expect("defined");
+    assert_eq!(output.as_value()["points"], json!([]));
 }

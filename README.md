@@ -24,9 +24,14 @@ band out), rolling beta (`{"asset", "benchmark", "window"}` in, beta /
 tracking error / information ratio out), momentum rotation, factor
 regression, tail VaR (`{"returns", "confidence"}` in, the
 Cornish-Fisher surface out), the omega surface (`{"returns",
-"thresholds"}` in, `[threshold, omega]` pairs out), and the style box
-(`{"loadings": {market, size, value}}` in, cell / axes / label out) -
-each with a recorded golden fixture replayed at 100% conformance.
+"thresholds"}` in, `[threshold, omega]` pairs out), the style box
+(`{"loadings": {market, size, value}}` in, cell / axes / label out),
+historical stress replay (`{"weights": {asset: exposure}, "scenario"}`
+in, portfolio shock / contributions / severity out), Brinson
+attribution (four aligned weight and return arrays in, allocation /
+selection / interaction out), and the efficient frontier (`{"mu",
+"cov", "n_points"}` in, `[risk, return]` points out) - each with a
+recorded golden fixture replayed at 100% conformance.
 
 `#![no_std]` + `alloc` core. Returns/ratios are f64 (documented
 tolerance); weights are basis points in i64 (integer, exact) per the
