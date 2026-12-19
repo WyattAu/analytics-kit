@@ -1,0 +1,329 @@
+{
+ "fmt": "estate.data",
+ "ver": 1,
+ "kind": "quant.fixture.v1",
+ "updated_at": "2026-12-19T00:00:00Z",
+ "data": {
+  "name": "momentum-rotation",
+  "reference": {
+   "implementation": "python-reference",
+   "version": "1"
+  },
+  "tolerance": {
+   "atol": 1e-12,
+   "rtol": 1e-12
+  },
+  "cases": [
+   {
+    "name": "ratio-window-3",
+    "input": {
+     "assets": {
+      "tech": [
+       100.0,
+       103.0,
+       101.0,
+       108.0,
+       111.0,
+       109.0
+      ],
+      "energy": [
+       50.0,
+       51.0,
+       52.0,
+       54.0,
+       53.0,
+       56.0
+      ]
+     },
+     "benchmark": [
+      100.0,
+      101.0,
+      100.5,
+      102.0,
+      103.0,
+      102.5
+     ],
+     "window": 3
+    },
+    "expected": {
+     "relative_strength": {
+      "tech": [
+       0.05882352941176472,
+       0.056744273729852024,
+       0.058150205264429156
+      ],
+      "energy": [
+       0.05882352941176472,
+       0.01903674090995633,
+       0.05590994371482183
+      ]
+     },
+     "signal": {
+      "tech": 0.058150205264429156,
+      "energy": 0.05590994371482183
+     },
+     "ranking": [
+      [
+       "tech",
+       0.058150205264429156
+      ],
+      [
+       "energy",
+       0.05590994371482183
+      ]
+     ]
+    }
+   },
+   {
+    "name": "tie-by-name",
+    "input": {
+     "assets": {
+      "zeta": [
+       10.0,
+       11.0,
+       12.0,
+       13.0
+      ],
+      "alpha": [
+       10.0,
+       11.0,
+       12.0,
+       13.0
+      ]
+     },
+     "benchmark": [
+      10.0,
+      10.5,
+      11.0,
+      11.5
+     ],
+     "window": 2
+    },
+    "expected": {
+     "relative_strength": {
+      "zeta": [
+       0.09090909090909083,
+       0.07905138339920947
+      ],
+      "alpha": [
+       0.09090909090909083,
+       0.07905138339920947
+      ]
+     },
+     "signal": {
+      "zeta": 0.07905138339920947,
+      "alpha": 0.07905138339920947
+     },
+     "ranking": [
+      [
+       "alpha",
+       0.07905138339920947
+      ],
+      [
+       "zeta",
+       0.07905138339920947
+      ]
+     ]
+    }
+   },
+   {
+    "name": "zero-benchmark-base",
+    "input": {
+     "assets": {
+      "only": [
+       10.0,
+       11.0,
+       12.0,
+       13.0
+      ]
+     },
+     "benchmark": [
+      10.0,
+      0.0,
+      12.0,
+      13.0
+     ],
+     "window": 2
+    },
+    "expected": {
+     "relative_strength": {
+      "only": [
+       0.0,
+       0.0
+      ]
+     },
+     "signal": {
+      "only": 0.0
+     },
+     "ranking": [
+      [
+       "only",
+       0.0
+      ]
+     ]
+    }
+   },
+   {
+    "name": "zero-benchmark-current",
+    "input": {
+     "assets": {
+      "only": [
+       10.0,
+       11.0,
+       12.0,
+       13.0
+      ]
+     },
+     "benchmark": [
+      10.0,
+      11.0,
+      0.0,
+      13.0
+     ],
+     "window": 2
+    },
+    "expected": {
+     "relative_strength": {
+      "only": [
+       0.0,
+       0.0
+      ]
+     },
+     "signal": {
+      "only": 0.0
+     },
+     "ranking": [
+      [
+       "only",
+       0.0
+      ]
+     ]
+    }
+   },
+   {
+    "name": "unequal-lengths",
+    "input": {
+     "assets": {
+      "long": [
+       10.0,
+       11.0,
+       12.0,
+       13.0,
+       14.0
+      ]
+     },
+     "benchmark": [
+      10.0,
+      10.5,
+      11.0
+     ],
+     "window": 2
+    },
+    "expected": {
+     "relative_strength": {
+      "long": [
+       0.09090909090909083
+      ]
+     },
+     "signal": {
+      "long": 0.09090909090909083
+     },
+     "ranking": [
+      [
+       "long",
+       0.09090909090909083
+      ]
+     ]
+    }
+   },
+   {
+    "name": "window-equals-series",
+    "input": {
+     "assets": {
+      "only": [
+       10.0,
+       11.0,
+       12.0
+      ]
+     },
+     "benchmark": [
+      10.0,
+      10.5,
+      11.0
+     ],
+     "window": 3
+    },
+    "expected": {
+     "relative_strength": {
+      "only": []
+     },
+     "signal": {
+      "only": 0.0
+     },
+     "ranking": [
+      [
+       "only",
+       0.0
+      ]
+     ]
+    }
+   },
+   {
+    "name": "window-zero",
+    "input": {
+     "assets": {
+      "only": [
+       10.0,
+       11.0,
+       12.0
+      ]
+     },
+     "benchmark": [
+      10.0,
+      10.5,
+      11.0
+     ],
+     "window": 0
+    },
+    "expected": {
+     "relative_strength": {
+      "only": []
+     },
+     "signal": {
+      "only": 0.0
+     },
+     "ranking": [
+      [
+       "only",
+       0.0
+      ]
+     ]
+    }
+   },
+   {
+    "name": "empty-series",
+    "input": {
+     "assets": {
+      "only": []
+     },
+     "benchmark": [],
+     "window": 3
+    },
+    "expected": {
+     "relative_strength": {
+      "only": []
+     },
+     "signal": {
+      "only": 0.0
+     },
+     "ranking": [
+      [
+       "only",
+       0.0
+      ]
+     ]
+    }
+   }
+  ]
+ }
+}
