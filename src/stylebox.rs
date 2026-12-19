@@ -425,6 +425,8 @@ pub fn cell_name(size: usize, value: usize) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(not(feature = "std"))]
+    use alloc::vec;
 
     fn loadings(market: f64, size: f64, value: f64) -> Loadings {
         Loadings::new(market, size, value).expect("finite")

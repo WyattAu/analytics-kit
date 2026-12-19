@@ -269,6 +269,8 @@ pub fn jaccard_matrix(portfolios: &[Holdings]) -> Result<Matrix, OverlapError> {
 mod tests {
     use super::*;
     use alloc::collections::BTreeSet;
+    #[cfg(not(feature = "std"))]
+    use alloc::vec;
 
     fn holdings(pairs: &[(&str, f64)]) -> Holdings {
         pairs.iter().map(|(t, w)| ((*t).into(), *w)).collect()

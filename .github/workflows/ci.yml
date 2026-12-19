@@ -22,3 +22,4 @@ jobs:
       tier: a
       all-features: true
       wasm-targets: true
+      wasm-test: true

@@ -120,6 +120,8 @@ pub fn dot_mat(v: &[f64], m: &[Vec<f64>]) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(not(feature = "std"))]
+    use alloc::vec;
 
     fn spd() -> Vec<Vec<f64>> {
         vec![

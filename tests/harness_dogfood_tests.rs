@@ -3,6 +3,10 @@
 //! compares under the fixture's documented tolerance. The stress,
 //! attribution, and momentum cases use it end to end; the older cases
 //! keep their direct loops until a refactor pass.
+//!
+//! Native-only: reads fixture JSON from disk, which wasmtime's default
+//! WASI p1 runner has no preopen for (io-lanes 2026-12-13).
+#![cfg(not(target_arch = "wasm32"))]
 
 use std::path::PathBuf;
 
