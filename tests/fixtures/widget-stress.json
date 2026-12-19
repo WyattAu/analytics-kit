@@ -1,0 +1,173 @@
+{
+ "data": {
+  "cases": [
+   {
+    "expected": {
+     "drawdown_class": "extreme",
+     "per_asset_contribution": [
+      -0.22000000000000003,
+      -0.081,
+      0.008,
+      0.0125,
+      0.010000000000000002,
+      -0.06,
+      -0.015
+     ],
+     "portfolio_shock": -0.34550000000000003,
+     "worst_asset": 0
+    },
+    "input": {
+     "scenario": "gfc-2008",
+     "weights": {
+      "AGG": 0.2,
+      "EFA": 0.1,
+      "GLD": 0.05,
+      "HYG": 0.05,
+      "QQQ": 0.15,
+      "SPY": 0.4,
+      "TLT": 0.05
+     }
+    },
+    "name": "balanced@gfc-2008"
+   },
+   {
+    "expected": {
+     "drawdown_class": "extreme",
+     "per_asset_contribution": [
+      -0.17,
+      -0.05600000000000001,
+      -0.0,
+      0.0,
+      -0.0,
+      -0.096,
+      -0.0
+     ],
+     "portfolio_shock": -0.322,
+     "worst_asset": 0
+    },
+    "input": {
+     "scenario": "covid-2020",
+     "weights": {
+      "EFA": 0.3,
+      "QQQ": 0.2,
+      "SPY": 0.5
+     }
+    },
+    "name": "all-equity@covid-2020"
+   },
+   {
+    "expected": {
+     "drawdown_class": "mild",
+     "per_asset_contribution": [
+      0.12680287,
+      -0.0,
+      -0.078640775,
+      -0.0761434575,
+      -0.0,
+      -0.0,
+      -0.0
+     ],
+     "portfolio_shock": -0.02798136249999998,
+     "worst_asset": 2
+    },
+    "input": {
+     "scenario": "rates-2022",
+     "weights": {
+      "AGG": 0.5,
+      "SPY": -0.5,
+      "TLT": 0.25
+     }
+    },
+    "name": "short-market@rates-2022"
+   },
+   {
+    "expected": {
+     "drawdown_class": "no-loss",
+     "per_asset_contribution": [
+      -0.1375,
+      -0.0,
+      0.0,
+      0.125,
+      0.05,
+      -0.0,
+      -0.0
+     ],
+     "portfolio_shock": 0.03749999999999999,
+     "worst_asset": 0
+    },
+    "input": {
+     "scenario": "gfc-2008",
+     "weights": {
+      "GLD": 0.25,
+      "SPY": 0.25,
+      "TLT": 0.5
+     }
+    },
+    "name": "partial-zero-fill@gfc-2008"
+   },
+   {
+    "expected": {
+     "drawdown_class": "no-loss",
+     "per_asset_contribution": [
+      -0.0,
+      -0.0,
+      -0.0,
+      0.0,
+      -0.0,
+      -0.0,
+      -0.0
+     ],
+     "portfolio_shock": 0.0,
+     "worst_asset": 0
+    },
+    "input": {
+     "scenario": "covid-2020",
+     "weights": {}
+    },
+    "name": "empty-weights@covid-2020"
+   },
+   {
+    "expected": {
+     "drawdown_class": "no-loss",
+     "per_asset_contribution": [
+      -0.0,
+      -0.0,
+      -0.0,
+      -0.0,
+      -0.0,
+      -0.0,
+      -0.0
+     ],
+     "portfolio_shock": 0.0,
+     "worst_asset": 0
+    },
+    "input": {
+     "scenario": "rates-2022",
+     "weights": {
+      "AGG": 0.0,
+      "EFA": 0.0,
+      "GLD": 0.0,
+      "HYG": 0.0,
+      "QQQ": 0.0,
+      "SPY": 0.0,
+      "TLT": 0.0
+     }
+    },
+    "name": "all-zero@rates-2022"
+   }
+  ],
+  "name": "widget-stress",
+  "reference": {
+   "implementation": "python-reference",
+   "version": "1"
+  },
+  "tolerance": {
+   "atol": 1e-12,
+   "rtol": 1e-12
+  }
+ },
+ "fmt": "estate.data",
+ "kind": "quant.fixture.v1",
+ "updated_at": "2026-12-14T00:00:00Z",
+ "ver": 1
+}
