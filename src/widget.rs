@@ -7,8 +7,11 @@
 //! (wraps [`crate::drawdown::analyze`]), [`HhiWidget`] (wraps
 //! [`crate::concentration::hhi`] with the DOJ threshold overlay),
 //! [`RollingBetaWidget`] (wraps [`crate::rolling`]), [`MomentumWidget`]
-//! (wraps [`crate::momentum::rotation_rank`]), and
-//! [`FactorRegressionWidget`] (wraps [`crate::factor_regression::regress`]).
+//! (wraps [`crate::momentum::rotation_rank`]), [`FactorRegressionWidget`]
+//! (wraps [`crate::factor_regression::regress`]), [`TailVarWidget`]
+//! (wraps [`crate::tail::cornish_fisher_var`]), [`OmegaWidget`] (wraps
+//! [`crate::omega::omega_surface`]), and [`StyleBoxWidget`] (wraps
+//! [`crate::stylebox::classify`]).
 //!
 //! ## Serialization contract
 //!
@@ -49,6 +52,15 @@ pub const MOMENTUM_WIDGET: &str = "momentum";
 
 /// Stable name of the Fama-French factor-regression widget.
 pub const FACTOR_REGRESSION_WIDGET: &str = "factor-regression";
+
+/// Stable name of the Cornish-Fisher tail-VaR widget.
+pub const TAIL_VAR_WIDGET: &str = "tail-var";
+
+/// Stable name of the omega-ratio surface widget.
+pub const OMEGA_WIDGET: &str = "omega";
+
+/// Stable name of the style-box widget.
+pub const STYLEBOX_WIDGET: &str = "stylebox";
 
 /// DOJ band: HHI below 1500 (on the 0-10,000 scale).
 pub const DOJ_UNCONCENTRATED: &str = "unconcentrated";
@@ -210,6 +222,9 @@ impl WidgetRegistry {
         let _ = registry.register(Box::new(RollingBetaWidget));
         let _ = registry.register(Box::new(MomentumWidget));
         let _ = registry.register(Box::new(FactorRegressionWidget));
+        let _ = registry.register(Box::new(TailVarWidget));
+        let _ = registry.register(Box::new(OmegaWidget));
+        let _ = registry.register(Box::new(StyleBoxWidget));
         registry
     }
 
@@ -688,6 +703,150 @@ impl Widget for FactorRegressionWidget {
         output.insert("beta_hml".to_string(), json_number(ols.beta[3]));
         output.insert("r2".to_string(), json_number(ols.r2));
         output.insert("n".to_string(), Value::from(ols.n as u64));
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// The Cornish-Fisher tail-VaR widget (A-05 surface): wraps
+/// [`crate::tail::cornish_fisher_var`].
+///
+/// Input: `{"returns": [number, ...], "confidence": number}`.
+/// Output: `{"mean", "sigma", "skew", "excess_kurtosis", "z", "z_cf",
+/// "var", "es"}`, all numbers.
+///
+/// Edge policy follows the tail module: an empty series is malformed
+/// input (the module's `VarError::Empty`); fewer than four observations
+/// or zero variance fall back to the normal quantile with `S = K = 0`
+/// (a constant series gives `var = es = -mean`, never a NaN ratio);
+/// `confidence` is not clamped (NS-11), so a value outside `(0, 1)`
+/// yields non-finite fields. A non-finite observation or an overflowing
+/// moment propagates, and JSON emits the non-finite field as `null`
+/// (NS-23), never a finite substitute.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct TailVarWidget;
+
+impl Widget for TailVarWidget {
+    fn name(&self) -> &'static str {
+        TAIL_VAR_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let returns = f64_array(input, "returns")?;
+        let confidence = input
+            .get("confidence")
+            .and_then(Value::as_f64)
+            .ok_or_else(|| {
+                WidgetError::MalformedInput("missing or non-numeric `confidence`".to_string())
+            })?;
+        let result = crate::tail::cornish_fisher_var(&returns, confidence)
+            .map_err(|err| WidgetError::MalformedInput(format!("tail VaR failed: {err:?}")))?;
+        let mut output = Map::new();
+        for (key, value) in [
+            ("mean", result.mean),
+            ("sigma", result.sigma),
+            ("skew", result.skew),
+            ("excess_kurtosis", result.excess_kurtosis),
+            ("z", result.z),
+            ("z_cf", result.z_cf),
+            ("var", result.var),
+            ("es", result.es),
+        ] {
+            output.insert(key.to_string(), json_number(value));
+        }
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// The omega-ratio surface widget (A-06 surface): wraps
+/// [`crate::omega::omega_surface`].
+///
+/// Input: `{"returns": [number, ...], "thresholds": [number, ...]}`.
+/// Output: `{"surface": [[threshold, omega], ...]}`, one pair per
+/// threshold in input order.
+///
+/// Edge policy follows the omega module: an empty sample yields `null`
+/// per threshold (NaN, NS-23); a zero loss denominator saturates at
+/// [`crate::omega::OMEGA_SATURATED`] (a finite `f64::MAX`, never
+/// infinity); an all-loss sample is `0.0`; a sample sitting exactly on
+/// the threshold is `1.0`. An empty threshold list yields an empty
+/// surface.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct OmegaWidget;
+
+impl Widget for OmegaWidget {
+    fn name(&self) -> &'static str {
+        OMEGA_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let returns = f64_array(input, "returns")?;
+        let thresholds = f64_array(input, "thresholds")?;
+        let surface: Vec<Value> = crate::omega::omega_surface(&returns, &thresholds)
+            .into_iter()
+            .map(|(threshold, value)| {
+                Value::Array(vec![Value::from(threshold), json_number(value)])
+            })
+            .collect();
+        let mut output = Map::new();
+        output.insert("surface".to_string(), Value::Array(surface));
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// Typed loadings object for the style-box widget.
+#[derive(Debug, Deserialize)]
+struct StyleBoxLoadings {
+    market: f64,
+    size: f64,
+    value: f64,
+}
+
+/// The style-box widget (A-07 surface): wraps
+/// [`crate::stylebox::classify`].
+///
+/// Input: `{"loadings": {"market": number, "size": number,
+/// "value": number}}`.
+/// Output: `{"size": "small" | "mid" | "large", "style": "value" |
+/// "blend" | "growth", "cell": [size, value], "name": string}`, where
+/// `cell` is the row-major 3x3 index and `name` is the display label.
+///
+/// Edge policy follows the stylebox module: a non-finite loading is
+/// rejected at the boundary (NS-23, `Loadings::new`) as malformed
+/// input; thresholds are inclusive outward (`+0.25` is small/value,
+/// `-0.25` is large/growth); zero loadings are the centre cell (no
+/// ratio is taken, so there is no zero denominator); the market loading
+/// is validated but does not move the box.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct StyleBoxWidget;
+
+impl Widget for StyleBoxWidget {
+    fn name(&self) -> &'static str {
+        STYLEBOX_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let loadings = input
+            .get("loadings")
+            .ok_or_else(|| WidgetError::MalformedInput("missing `loadings`".to_string()))?;
+        let loadings: StyleBoxLoadings =
+            serde_json::from_value(loadings.clone()).map_err(|err| {
+                WidgetError::MalformedInput(format!(
+                    "`loadings` must be an object with market, size, value: {err}"
+                ))
+            })?;
+        let loadings =
+            crate::stylebox::Loadings::new(loadings.market, loadings.size, loadings.value)
+                .map_err(|err| WidgetError::MalformedInput(format!("invalid loadings: {err}")))?;
+        let classified = crate::stylebox::classify(&loadings);
+        let (size, style) = classified.cell();
+        let mut output = Map::new();
+        output.insert("size".to_string(), Value::from(classified.size.label()));
+        output.insert("style".to_string(), Value::from(classified.style.label()));
+        output.insert(
+            "cell".to_string(),
+            Value::Array(vec![Value::from(size as u64), Value::from(style as u64)]),
+        );
+        output.insert("name".to_string(), Value::from(classified.name()));
         Ok(WidgetOutput::new(Value::Object(output)))
     }
 }

@@ -20,9 +20,13 @@ duplicate-rejecting `WidgetRegistry` with deterministic serialization,
 and the built-in widgets - drawdown (`{"prices": [...]}` in, max
 drawdown / trough / recovery / underwater out), HHI concentration
 (`{"weights": [...]}` plus optional sectors in, HHI / sector HHI / DOJ
-band out), and rolling beta (`{"asset", "benchmark", "window"}` in,
-beta / tracking error / information ratio out) - each with a recorded
-golden fixture replayed at 100% conformance.
+band out), rolling beta (`{"asset", "benchmark", "window"}` in, beta /
+tracking error / information ratio out), momentum rotation, factor
+regression, tail VaR (`{"returns", "confidence"}` in, the
+Cornish-Fisher surface out), the omega surface (`{"returns",
+"thresholds"}` in, `[threshold, omega]` pairs out), and the style box
+(`{"loadings": {market, size, value}}` in, cell / axes / label out) -
+each with a recorded golden fixture replayed at 100% conformance.
 
 `#![no_std]` + `alloc` core. Returns/ratios are f64 (documented
 tolerance); weights are basis points in i64 (integer, exact) per the

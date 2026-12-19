@@ -1,0 +1,323 @@
+{
+ "data": {
+  "cases": [
+   {
+    "expected": {
+     "cell": [
+      0,
+      0
+     ],
+     "name": "value-small",
+     "size": "small",
+     "style": "value"
+    },
+    "input": {
+     "loadings": {
+      "market": 1.0,
+      "size": 0.8,
+      "value": 0.6
+     }
+    },
+    "name": "small-value"
+   },
+   {
+    "expected": {
+     "cell": [
+      0,
+      1
+     ],
+     "name": "blend-small",
+     "size": "small",
+     "style": "blend"
+    },
+    "input": {
+     "loadings": {
+      "market": 1.0,
+      "size": 0.8,
+      "value": 0.0
+     }
+    },
+    "name": "small-blend"
+   },
+   {
+    "expected": {
+     "cell": [
+      0,
+      2
+     ],
+     "name": "growth-small",
+     "size": "small",
+     "style": "growth"
+    },
+    "input": {
+     "loadings": {
+      "market": 1.0,
+      "size": 0.8,
+      "value": -0.6
+     }
+    },
+    "name": "small-growth"
+   },
+   {
+    "expected": {
+     "cell": [
+      1,
+      0
+     ],
+     "name": "value-mid",
+     "size": "mid",
+     "style": "value"
+    },
+    "input": {
+     "loadings": {
+      "market": 1.0,
+      "size": 0.0,
+      "value": 0.6
+     }
+    },
+    "name": "mid-value"
+   },
+   {
+    "expected": {
+     "cell": [
+      1,
+      1
+     ],
+     "name": "blend-mid",
+     "size": "mid",
+     "style": "blend"
+    },
+    "input": {
+     "loadings": {
+      "market": 1.0,
+      "size": 0.0,
+      "value": 0.0
+     }
+    },
+    "name": "mid-blend-zero-vector"
+   },
+   {
+    "expected": {
+     "cell": [
+      1,
+      2
+     ],
+     "name": "growth-mid",
+     "size": "mid",
+     "style": "growth"
+    },
+    "input": {
+     "loadings": {
+      "market": 1.0,
+      "size": 0.0,
+      "value": -0.6
+     }
+    },
+    "name": "mid-growth"
+   },
+   {
+    "expected": {
+     "cell": [
+      2,
+      0
+     ],
+     "name": "value-large",
+     "size": "large",
+     "style": "value"
+    },
+    "input": {
+     "loadings": {
+      "market": 1.0,
+      "size": -0.8,
+      "value": 0.6
+     }
+    },
+    "name": "large-value"
+   },
+   {
+    "expected": {
+     "cell": [
+      2,
+      1
+     ],
+     "name": "blend-large",
+     "size": "large",
+     "style": "blend"
+    },
+    "input": {
+     "loadings": {
+      "market": 1.0,
+      "size": -0.8,
+      "value": 0.0
+     }
+    },
+    "name": "large-blend"
+   },
+   {
+    "expected": {
+     "cell": [
+      2,
+      2
+     ],
+     "name": "growth-large",
+     "size": "large",
+     "style": "growth"
+    },
+    "input": {
+     "loadings": {
+      "market": 1.0,
+      "size": -0.8,
+      "value": -0.6
+     }
+    },
+    "name": "large-growth"
+   },
+   {
+    "expected": {
+     "cell": [
+      0,
+      0
+     ],
+     "name": "value-small",
+     "size": "small",
+     "style": "value"
+    },
+    "input": {
+     "loadings": {
+      "market": 0.9,
+      "size": 0.25,
+      "value": 0.25
+     }
+    },
+    "name": "boundary-high-inclusive"
+   },
+   {
+    "expected": {
+     "cell": [
+      2,
+      2
+     ],
+     "name": "growth-large",
+     "size": "large",
+     "style": "growth"
+    },
+    "input": {
+     "loadings": {
+      "market": 0.9,
+      "size": -0.25,
+      "value": -0.25
+     }
+    },
+    "name": "boundary-low-inclusive"
+   },
+   {
+    "expected": {
+     "cell": [
+      1,
+      1
+     ],
+     "name": "blend-mid",
+     "size": "mid",
+     "style": "blend"
+    },
+    "input": {
+     "loadings": {
+      "market": 1.1,
+      "size": 0.2499999,
+      "value": -0.2499999
+     }
+    },
+    "name": "just-inside-centre"
+   },
+   {
+    "expected": {
+     "cell": [
+      0,
+      2
+     ],
+     "name": "growth-small",
+     "size": "small",
+     "style": "growth"
+    },
+    "input": {
+     "loadings": {
+      "market": -0.5,
+      "size": 0.3,
+      "value": -0.3
+     }
+    },
+    "name": "negative-market"
+   },
+   {
+    "expected": {
+     "cell": [
+      0,
+      2
+     ],
+     "name": "growth-small",
+     "size": "small",
+     "style": "growth"
+    },
+    "input": {
+     "loadings": {
+      "market": 1e+300,
+      "size": 4e+299,
+      "value": -4e+299
+     }
+    },
+    "name": "extreme"
+   },
+   {
+    "expected": {
+     "cell": [
+      1,
+      1
+     ],
+     "name": "blend-mid",
+     "size": "mid",
+     "style": "blend"
+    },
+    "input": {
+     "loadings": {
+      "market": 1e-300,
+      "size": 1e-300,
+      "value": -1e-300
+     }
+    },
+    "name": "subnormal"
+   },
+   {
+    "expected": {
+     "cell": [
+      1,
+      1
+     ],
+     "name": "blend-mid",
+     "size": "mid",
+     "style": "blend"
+    },
+    "input": {
+     "loadings": {
+      "market": -0.0,
+      "size": -0.0,
+      "value": -0.0
+     }
+    },
+    "name": "negative-zero"
+   }
+  ],
+  "name": "widget-stylebox",
+  "reference": {
+   "implementation": "python-reference",
+   "version": "1"
+  },
+  "tolerance": {
+   "atol": 0.0,
+   "rtol": 0.0
+  }
+ },
+ "fmt": "estate.data",
+ "kind": "quant.fixture.v1",
+ "updated_at": "2026-12-14T00:00:00Z",
+ "ver": 1
+}
