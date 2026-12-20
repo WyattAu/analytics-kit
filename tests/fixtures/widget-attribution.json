@@ -1,0 +1,135 @@
+{
+ "data": {
+  "cases": [
+   {
+    "expected": {
+     "allocation": 0.0006999999999999999,
+     "benchmark_return": 0.0084,
+     "interaction": 0.0002999999999999999,
+     "portfolio_return": 0.012,
+     "selection": 0.0026000000000000003,
+     "total_active": 0.0036000000000000008
+    },
+    "input": {
+     "benchmark_returns": [
+      0.015,
+      0.008,
+      -0.004
+     ],
+     "benchmark_weights": [
+      0.4,
+      0.4,
+      0.2
+     ],
+     "portfolio_returns": [
+      0.02,
+      0.01,
+      -0.005
+     ],
+     "portfolio_weights": [
+      0.5,
+      0.3,
+      0.2
+     ]
+    },
+    "name": "three-sector"
+   },
+   {
+    "expected": {
+     "allocation": 0.0008,
+     "benchmark_return": 0.012,
+     "interaction": 0.0011999999999999997,
+     "portfolio_return": 0.012,
+     "selection": -0.002,
+     "total_active": 0.0
+    },
+    "input": {
+     "benchmark_returns": [
+      0.02,
+      0.012
+     ],
+     "benchmark_weights": [
+      0.0,
+      1.0
+     ],
+     "portfolio_returns": [
+      0.03,
+      0.01
+     ],
+     "portfolio_weights": [
+      0.1,
+      0.9
+     ]
+    },
+    "name": "zero-benchmark-weight"
+   },
+   {
+    "expected": {
+     "allocation": 0.0,
+     "benchmark_return": 0.015,
+     "interaction": 0.0,
+     "portfolio_return": 0.015,
+     "selection": 0.0,
+     "total_active": 0.0
+    },
+    "input": {
+     "benchmark_returns": [
+      0.01,
+      0.02
+     ],
+     "benchmark_weights": [
+      0.5,
+      0.5
+     ],
+     "portfolio_returns": [
+      0.01,
+      0.02
+     ],
+     "portfolio_weights": [
+      0.5,
+      0.5
+     ]
+    },
+    "name": "identical-portfolio"
+   },
+   {
+    "expected": {
+     "allocation": 0.0,
+     "benchmark_return": -0.02,
+     "interaction": 0.0,
+     "portfolio_return": -0.03,
+     "selection": -0.009999999999999998,
+     "total_active": -0.009999999999999998
+    },
+    "input": {
+     "benchmark_returns": [
+      -0.02
+     ],
+     "benchmark_weights": [
+      1.0
+     ],
+     "portfolio_returns": [
+      -0.03
+     ],
+     "portfolio_weights": [
+      1.0
+     ]
+    },
+    "name": "single-sector"
+   }
+  ],
+  "name": "widget-attribution",
+  "reference": {
+   "implementation": "python-reference",
+   "version": "1"
+  },
+  "tolerance": {
+   "atol": 1e-12,
+   "rtol": 1e-12
+  }
+ },
+ "fmt": "estate.data",
+ "kind": "quant.fixture.v1",
+ "updated_at": "2026-12-14T00:00:00Z",
+ "ver": 1
+}

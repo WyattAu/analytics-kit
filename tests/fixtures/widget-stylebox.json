@@ -1,0 +1,123 @@
+{
+ "data": {
+  "cases": [
+   {
+    "expected": {
+     "name": "value-small",
+     "size": "small",
+     "style": "value"
+    },
+    "input": {
+     "market": 1.0,
+     "size": 0.8,
+     "value": 0.6
+    },
+    "name": "small-value"
+   },
+   {
+    "expected": {
+     "name": "blend-mid",
+     "size": "mid",
+     "style": "blend"
+    },
+    "input": {
+     "market": 1.0,
+     "size": 0.0,
+     "value": 0.0
+    },
+    "name": "mid-blend-zero"
+   },
+   {
+    "expected": {
+     "name": "growth-large",
+     "size": "large",
+     "style": "growth"
+    },
+    "input": {
+     "market": 1.0,
+     "size": -0.8,
+     "value": -0.6
+    },
+    "name": "large-growth"
+   },
+   {
+    "expected": {
+     "name": "value-small",
+     "size": "small",
+     "style": "value"
+    },
+    "input": {
+     "market": 0.9,
+     "size": 0.25,
+     "value": 0.25
+    },
+    "name": "boundary-high-inclusive"
+   },
+   {
+    "expected": {
+     "name": "growth-large",
+     "size": "large",
+     "style": "growth"
+    },
+    "input": {
+     "market": 0.9,
+     "size": -0.25,
+     "value": -0.25
+    },
+    "name": "boundary-low-inclusive"
+   },
+   {
+    "expected": {
+     "name": "blend-mid",
+     "size": "mid",
+     "style": "blend"
+    },
+    "input": {
+     "market": 1.1,
+     "size": 0.2499999,
+     "value": -0.2499999
+    },
+    "name": "just-inside-centre"
+   },
+   {
+    "expected": {
+     "name": "growth-small",
+     "size": "small",
+     "style": "growth"
+    },
+    "input": {
+     "market": -0.5,
+     "size": 0.3,
+     "value": -0.3
+    },
+    "name": "negative-market"
+   },
+   {
+    "expected": {
+     "name": "value-large",
+     "size": "large",
+     "style": "value"
+    },
+    "input": {
+     "market": 2.5,
+     "size": -0.4,
+     "value": 0.7
+    },
+    "name": "leveraged-market"
+   }
+  ],
+  "name": "widget-stylebox",
+  "reference": {
+   "implementation": "python-reference",
+   "version": "1"
+  },
+  "tolerance": {
+   "atol": 0.0,
+   "rtol": 0.0
+  }
+ },
+ "fmt": "estate.data",
+ "kind": "quant.fixture.v1",
+ "updated_at": "2026-12-14T00:00:00Z",
+ "ver": 1
+}

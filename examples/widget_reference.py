@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Independent references for the HHI and rolling-beta widget fixtures (WS-D).
+"""Independent references for the WS-D widget fixtures.
 
 Pure Python, standard library only, sharing no code with the Rust
-implementation (NUMERIC-STANDARD NS-27). The HHI reference normalises
-relative weights to basis points with integer arithmetic and the DOJ
-overlay; the rolling reference computes population moments directly.
+implementation (NUMERIC-STANDARD NS-27). Each widget reference
+re-uses the module-level reference for its WS-C function (momentum,
+overlap, frontier, stress, stylebox, attribution, Cornish-Fisher VaR)
+plus the HHI normalization/DOJ overlay and the rolling population
+moments defined here.
 
 Usage:
     python3 examples/widget_reference.py            # print the envelopes
@@ -16,7 +18,13 @@ import math
 import sys
 from pathlib import Path
 
+from attribution_reference import brinson
+from cf_var_reference import expected as cf_var_expected
+from frontier_reference import frontier_points as frontier_points_reference
 from momentum_reference import momentum_signal, rotation_rank
+from overlap_reference import UNIVERSE, jaccard, matrix, normalize, weighted_overlap
+from stress_reference import by_name, replay as stress_replay
+from stylebox_reference import classify as stylebox_classify
 
 FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 
@@ -376,12 +384,435 @@ def factor_regression_envelope():
     )
 
 
+# --- WS-D expansion widgets ------------------------------------------
+
+OMEGA_SATURATED = sys.float_info.max
+
+
+def omega_value(returns, threshold):
+    """Keating-Shadwick omega with the documented L-1 saturation."""
+    if not returns:
+        return None  # JSON cannot carry the NaN the source returns (NS-23)
+    gains = 0.0
+    losses = 0.0
+    for r in returns:
+        excess = r - threshold
+        if excess > 0.0:
+            gains += excess
+        else:
+            losses -= excess
+    if losses == 0.0:
+        return 1.0 if gains == 0.0 else OMEGA_SATURATED
+    ratio = gains / losses
+    return ratio if ratio <= OMEGA_SATURATED else OMEGA_SATURATED
+
+
+def omega_widget(case):
+    surface = [
+        [threshold, omega_value(case["returns"], threshold)]
+        for threshold in case["thresholds"]
+    ]
+    return {"surface": surface}
+
+
+def overlap_widget(case):
+    holdings = [entry["holdings"] for entry in case["portfolios"]]
+    norm = [normalize(h) for h in holdings]
+    return {
+        "jaccard": matrix(holdings, jaccard),
+        "weighted": matrix(norm, weighted_overlap),
+    }
+
+
+def frontier_widget(case):
+    points = frontier_points_reference(case["mu"], case["cov"], case["n_points"])
+    return {"points": points}
+
+
+def stress_widget(case):
+    scenario = by_name(case["scenario"])
+    weights = case.get("weights")
+    if weights is None:
+        weights = [0.0] * len(scenario["assets"])
+        for name, weight in case["holdings"]:
+            weights[scenario["assets"].index(name)] += weight
+    return stress_replay(weights, scenario["shocks"])
+
+
+def attribution_widget(case):
+    return brinson(
+        case["portfolio_weights"],
+        case["benchmark_weights"],
+        case["portfolio_returns"],
+        case["benchmark_returns"],
+    )
+
+
+def stylebox_widget(case):
+    cell = stylebox_classify(case["market"], case["size"], case["value"])
+    size = cell["size"]
+    style = cell["style"]
+    return {"size": size, "style": style, "name": f"{style}-{size}"}
+
+
+def tail_var_widget(case):
+    return cf_var_expected(case["returns"], case["confidence"])
+
+
+OVERLAP_CASES = [
+    {
+        "name": "two-etf",
+        "portfolios": [
+            {"name": "SPY", "holdings": UNIVERSE["SPY"]},
+            {"name": "QQQ", "holdings": UNIVERSE["QQQ"]},
+        ],
+    },
+    {
+        "name": "four-etf-cross-asset",
+        "portfolios": [
+            {"name": "IWM", "holdings": UNIVERSE["IWM"]},
+            {"name": "EFA", "holdings": UNIVERSE["EFA"]},
+            {"name": "AGG", "holdings": UNIVERSE["AGG"]},
+            {"name": "GLD", "holdings": UNIVERSE["GLD"]},
+        ],
+    },
+    {
+        "name": "identical-pair",
+        "portfolios": [
+            {"name": "SPY", "holdings": UNIVERSE["SPY"]},
+            {"name": "SPY-again", "holdings": UNIVERSE["SPY"]},
+        ],
+    },
+    {
+        "name": "single-portfolio",
+        "portfolios": [{"name": "GLD", "holdings": UNIVERSE["GLD"]}],
+    },
+    {
+        "name": "unit-invariance",
+        "portfolios": [
+            {"name": "SPY-percent", "holdings": UNIVERSE["SPY"]},
+            {
+                "name": "SPY-fraction",
+                "holdings": {t: w / 100.0 for t, w in UNIVERSE["SPY"].items()},
+            },
+        ],
+    },
+]
+
+FRONTIER_CASES = [
+    {
+        "name": "two-asset-5-points",
+        "mu": [0.0004, 0.0008],
+        "cov": [[0.0001, 0.00002], [0.00002, 0.0004]],
+        "n_points": 5,
+    },
+    {
+        "name": "single-point",
+        "mu": [0.0004, 0.0008],
+        "cov": [[0.0001, 0.00002], [0.00002, 0.0004]],
+        "n_points": 1,
+    },
+    {
+        "name": "zero-points",
+        "mu": [0.0004, 0.0008],
+        "cov": [[0.0001, 0.00002], [0.00002, 0.0004]],
+        "n_points": 0,
+    },
+    {
+        "name": "three-asset",
+        "mu": [0.0003, 0.0006, 0.0009],
+        "cov": [
+            [0.0002, 0.00005, -0.00001],
+            [0.00005, 0.0003, 0.00004],
+            [-0.00001, 0.00004, 0.0001],
+        ],
+        "n_points": 4,
+    },
+    {
+        "name": "one-asset",
+        "mu": [0.0005],
+        "cov": [[0.0004]],
+        "n_points": 3,
+    },
+]
+
+STRESS_CASES = [
+    {"name": "balanced@gfc-2008", "scenario": "gfc-2008",
+     "weights": [0.40, 0.15, 0.20, 0.05, 0.05, 0.10, 0.05]},
+    {"name": "all-equity@gfc-2008", "scenario": "gfc-2008",
+     "weights": [0.50, 0.20, 0.0, 0.0, 0.0, 0.30, 0.0]},
+    {"name": "bonds-only@covid-2020", "scenario": "covid-2020",
+     "weights": [0.0, 0.0, 0.70, 0.30, 0.0, 0.0, 0.0]},
+    {"name": "all-zero@covid-2020", "scenario": "covid-2020",
+     "weights": [0.0] * 7},
+    {"name": "single-spy@rates-2022", "scenario": "rates-2022",
+     "weights": [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]},
+    {"name": "factor-long-mkt@gfc-2008-factor", "scenario": "gfc-2008-factor",
+     "weights": [1.2, 0.3, -0.4]},
+    {"name": "factor-leveraged@rates-2022-factor", "scenario": "rates-2022-factor",
+     "weights": [1.5, -0.5, 0.2]},
+]
+
+ATTRIBUTION_CASES = [
+    {
+        "name": "three-sector",
+        "portfolio_weights": [0.5, 0.3, 0.2],
+        "benchmark_weights": [0.4, 0.4, 0.2],
+        "portfolio_returns": [0.02, 0.01, -0.005],
+        "benchmark_returns": [0.015, 0.008, -0.004],
+    },
+    {
+        "name": "zero-benchmark-weight",
+        "portfolio_weights": [0.1, 0.9],
+        "benchmark_weights": [0.0, 1.0],
+        "portfolio_returns": [0.03, 0.01],
+        "benchmark_returns": [0.02, 0.012],
+    },
+    {
+        "name": "identical-portfolio",
+        "portfolio_weights": [0.5, 0.5],
+        "benchmark_weights": [0.5, 0.5],
+        "portfolio_returns": [0.01, 0.02],
+        "benchmark_returns": [0.01, 0.02],
+    },
+    {
+        "name": "single-sector",
+        "portfolio_weights": [1.0],
+        "benchmark_weights": [1.0],
+        "portfolio_returns": [-0.03],
+        "benchmark_returns": [-0.02],
+    },
+]
+
+STYLEBOX_CASES = [
+    {"name": "small-value", "market": 1.0, "size": 0.8, "value": 0.6},
+    {"name": "mid-blend-zero", "market": 1.0, "size": 0.0, "value": 0.0},
+    {"name": "large-growth", "market": 1.0, "size": -0.8, "value": -0.6},
+    {"name": "boundary-high-inclusive", "market": 0.9, "size": 0.25, "value": 0.25},
+    {"name": "boundary-low-inclusive", "market": 0.9, "size": -0.25, "value": -0.25},
+    {"name": "just-inside-centre", "market": 1.1, "size": 0.2499999, "value": -0.2499999},
+    {"name": "negative-market", "market": -0.5, "size": 0.3, "value": -0.3},
+    {"name": "leveraged-market", "market": 2.5, "size": -0.4, "value": 0.7},
+]
+
+OMEGA_CASES = [
+    {
+        "name": "mixed",
+        "returns": [0.02, 0.01, -0.01, 0.03, -0.02],
+        "thresholds": [-0.05, -0.02, 0.0, 0.01, 0.02, 0.05],
+    },
+    {
+        "name": "all-gains-saturated",
+        "returns": [0.01, 0.02, 0.03],
+        "thresholds": [0.0],
+    },
+    {
+        "name": "all-losses-zero",
+        "returns": [-0.01, -0.02],
+        "thresholds": [0.0],
+    },
+    {
+        "name": "all-at-threshold",
+        "returns": [0.5, 0.5],
+        "thresholds": [0.5],
+    },
+    {
+        "name": "empty-returns",
+        "returns": [],
+        "thresholds": [0.0, 0.01],
+    },
+    {
+        "name": "empty-thresholds",
+        "returns": [0.01],
+        "thresholds": [],
+    },
+]
+
+TAIL_VAR_CASES = [
+    {
+        "name": "normal-60",
+        "returns": [
+            0.0041, -0.0062, 0.0093, -0.0018, 0.0114, -0.0087, 0.0033, 0.0061,
+            -0.0102, 0.0025, -0.0044, 0.0121, 0.0007, -0.0071, 0.0058, -0.0029,
+            0.0089, 0.0012, -0.0095, 0.0046, 0.0103, -0.0038, -0.0053, 0.0069,
+            0.0021, -0.0113, 0.0074, 0.0003, -0.0026, 0.0097, -0.0081, 0.0052,
+            0.0036, -0.0049, 0.0108, -0.0015, 0.0063, -0.0098, 0.0028, 0.0084,
+            -0.0057, 0.0019, 0.0110, -0.0032, 0.0041, -0.0076, 0.0091, 0.0009,
+            -0.0106, 0.0055, 0.0031, -0.0022, 0.0079, -0.0068, 0.0014, 0.0100,
+            -0.0041, 0.0066, -0.0088, 0.0024,
+        ],
+        "confidence": 0.95,
+    },
+    {
+        "name": "skewed-loss-tail",
+        "returns": [
+            0.008, 0.005, 0.012, 0.003, 0.009, 0.006, 0.011, 0.004,
+            0.007, 0.002, 0.010, 0.005, 0.008, 0.003, 0.013, 0.006,
+            -0.038, 0.004, 0.009, 0.005,
+        ],
+        "confidence": 0.95,
+    },
+    {
+        "name": "constant-series",
+        "returns": [0.01] * 20,
+        "confidence": 0.95,
+    },
+    {
+        "name": "single-return",
+        "returns": [0.005],
+        "confidence": 0.975,
+    },
+    {
+        "name": "high-confidence",
+        "returns": [
+            0.003, -0.007, 0.011, -0.002, 0.006, -0.012, 0.008, 0.001,
+            -0.005, 0.009, 0.004, -0.009, 0.010, -0.001, 0.005, -0.003,
+        ],
+        "confidence": 0.99,
+    },
+]
+
+
+def overlap_envelope():
+    cases = [
+        {
+            "name": case["name"],
+            "input": {"portfolios": case["portfolios"]},
+            "expected": overlap_widget(case),
+        }
+        for case in OVERLAP_CASES
+    ]
+    return envelope(
+        "widget-overlap",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 1e-12, "rtol": 1e-12},
+        cases,
+    )
+
+
+def frontier_envelope():
+    cases = [
+        {
+            "name": case["name"],
+            "input": {"mu": case["mu"], "cov": case["cov"], "n_points": case["n_points"]},
+            "expected": frontier_widget(case),
+        }
+        for case in FRONTIER_CASES
+    ]
+    return envelope(
+        "widget-frontier",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 1e-12, "rtol": 1e-12},
+        cases,
+    )
+
+
+def stress_envelope():
+    cases = []
+    for case in STRESS_CASES:
+        input_value = {"scenario": case["scenario"]}
+        input_value["weights"] = case["weights"]
+        cases.append(
+            {
+                "name": case["name"],
+                "input": input_value,
+                "expected": stress_widget(case),
+            }
+        )
+    return envelope(
+        "widget-stress",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 1e-12, "rtol": 1e-12},
+        cases,
+    )
+
+
+def attribution_envelope():
+    cases = [
+        {
+            "name": case["name"],
+            "input": {
+                "portfolio_weights": case["portfolio_weights"],
+                "benchmark_weights": case["benchmark_weights"],
+                "portfolio_returns": case["portfolio_returns"],
+                "benchmark_returns": case["benchmark_returns"],
+            },
+            "expected": attribution_widget(case),
+        }
+        for case in ATTRIBUTION_CASES
+    ]
+    return envelope(
+        "widget-attribution",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 1e-12, "rtol": 1e-12},
+        cases,
+    )
+
+
+def stylebox_envelope():
+    cases = [
+        {
+            "name": case["name"],
+            "input": {"market": case["market"], "size": case["size"], "value": case["value"]},
+            "expected": stylebox_widget(case),
+        }
+        for case in STYLEBOX_CASES
+    ]
+    return envelope(
+        "widget-stylebox",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 0.0, "rtol": 0.0},
+        cases,
+    )
+
+
+def omega_envelope():
+    cases = [
+        {
+            "name": case["name"],
+            "input": {"returns": case["returns"], "thresholds": case["thresholds"]},
+            "expected": omega_widget(case),
+        }
+        for case in OMEGA_CASES
+    ]
+    return envelope(
+        "widget-omega",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 1e-12, "rtol": 1e-12},
+        cases,
+    )
+
+
+def tail_var_envelope():
+    cases = [
+        {
+            "name": case["name"],
+            "input": {"returns": case["returns"], "confidence": case["confidence"]},
+            "expected": tail_var_widget(case),
+        }
+        for case in TAIL_VAR_CASES
+    ]
+    return envelope(
+        "widget-tail-var",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 1e-7, "rtol": 1e-9},
+        cases,
+    )
+
+
 def main():
     envelopes = {
         "widget-hhi.json": hhi_envelope(),
         "widget-rolling-beta.json": rolling_envelope(),
         "widget-momentum.json": momentum_envelope(),
         "widget-factor-regression.json": factor_regression_envelope(),
+        "widget-overlap.json": overlap_envelope(),
+        "widget-frontier.json": frontier_envelope(),
+        "widget-stress.json": stress_envelope(),
+        "widget-attribution.json": attribution_envelope(),
+        "widget-stylebox.json": stylebox_envelope(),
+        "widget-omega.json": omega_envelope(),
+        "widget-tail-var.json": tail_var_envelope(),
     }
     if "--write" in sys.argv:
         for name, value in envelopes.items():
