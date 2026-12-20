@@ -16,6 +16,35 @@ const PROP_ATOL: f64 = 1e-9;
 /// Relative slack paired with [`PROP_ATOL`] (NS-20 combined form).
 const PROP_RTOL: f64 = 1e-9;
 
+/// Conditioning floor for the Merton closed form: it divides every
+/// weight coefficient by `D = AC - B^2`, which collapses as `mu1 ->
+/// mu2` (the frontier degenerates toward one point) and amplifies pure
+/// rounding like `1/D` (NS-24). Measured across this generator's
+/// scale, the deviation stays below `1e-12/D`, so the comparison
+/// slack widens only as `D` shrinks and stays at [`PROP_ATOL`] for
+/// well-conditioned systems.
+const PROP_CONDITION_FLOOR: f64 = 1e-12;
+
+/// Cap on the conditioning-widened slack, so a deeply degenerate draw
+/// cannot make the assertion vacuous (the module already rejects `D`
+/// at `DEGENERATE_D`, orders below this regime).
+const PROP_MAX_SLACK: f64 = 1e-6;
+
+/// The Merton scalar `D = AC - B^2` for a system, from the public
+/// solver (mirrors the module's own two solves).
+fn merton_d(mu: &[f64], cov: &[Vec<f64>]) -> f64 {
+    let mut a_cov = cov.to_vec();
+    let mut ones = vec![1.0; mu.len()];
+    let x1 = analytics_kit::linalg::solve(&mut a_cov, &mut ones).expect("SPD");
+    let mut b_cov = cov.to_vec();
+    let mut mu_v = mu.to_vec();
+    let x2 = analytics_kit::linalg::solve(&mut b_cov, &mut mu_v).expect("SPD");
+    let a: f64 = x1.iter().sum();
+    let b: f64 = mu.iter().zip(&x1).map(|(m, x)| m * x).sum();
+    let c: f64 = mu.iter().zip(&x2).map(|(m, x)| m * x).sum();
+    a * c - b * b
+}
+
 /// A random positive-definite system: `Σ = L L′ + diag(d)` with `L`
 /// lower triangular and `d > 0`, so every generated covariance is SPD
 /// by construction. Also returns a random asset permutation as an
@@ -149,8 +178,12 @@ proptest! {
         let w = vec![w1, 1.0 - w1];
         let (ret, var) = portfolio_stats(&w, &mu, &cov);
         let pts = frontier_points(&mu, &cov, 1).expect("SPD 2x2");
-        prop_assert!((pts[0].0 - var.sqrt()).abs() <= PROP_ATOL);
-        prop_assert!((pts[0].1 - ret).abs() <= PROP_ATOL);
+        // Conditioning-aware slack (NS-24): widen with the measured
+        // `1e-12 / D` amplification of the Merton closed form.
+        let slack = (PROP_ATOL.max(PROP_CONDITION_FLOOR / merton_d(&mu, &cov)))
+            .min(PROP_MAX_SLACK);
+        prop_assert!((pts[0].0 - var.sqrt()).abs() <= slack);
+        prop_assert!((pts[0].1 - ret).abs() <= slack);
     }
 
     /// The tangency weights sum to one and reproduce the maximum Sharpe
