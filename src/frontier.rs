@@ -279,6 +279,24 @@ pub fn frontier_points(
     }
     let lo = merton.b / merton.a;
     let hi = mu.iter().copied().fold(f64::NEG_INFINITY, f64::max).max(lo);
+    // Sampling form that avoids the `AC - B^2` cancellation: with
+    // `q = mu - lo*1` and `y = Sigma^-1 q`,
+    //   w(m) = x1/A + (m - lo) * y / (q'y)
+    // is the same Merton closed form, but it never divides a difference
+    // of two O(1) products by `D`. A nearly-constant `mu` makes `D` tiny
+    // and the direct form loses most of its significant digits, while
+    // here the minimum-variance point is exactly `x1/A`.
+    let q: Vec<f64> = mu.iter().map(|m| m - lo).collect();
+    let y: Vec<f64> = merton
+        .x2
+        .iter()
+        .zip(&merton.x1)
+        .map(|(x2, x1)| x2 - lo * x1)
+        .collect();
+    let denom = dot(&q, &y);
+    if denom == 0.0 {
+        return Err(FrontierError::Degenerate);
+    }
     let mut points = Vec::with_capacity(n_points);
     for i in 0..n_points {
         let target = if n_points == 1 {
@@ -287,7 +305,12 @@ pub fn frontier_points(
             let t = i as f64 / (n_points - 1) as f64;
             lo + t * (hi - lo)
         };
-        let w = merton.weights(target);
+        let w: Vec<f64> = merton
+            .x1
+            .iter()
+            .zip(&y)
+            .map(|(x1, y)| x1 / merton.a + (target - lo) * y / denom)
+            .collect();
         let (ret, var) = portfolio_stats(&w, mu, cov);
         // rounding can push the minimum-variance point marginally
         // negative; the clamp is documented (module numeric policy).

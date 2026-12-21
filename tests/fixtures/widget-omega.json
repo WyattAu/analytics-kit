@@ -1,0 +1,178 @@
+{
+ "data": {
+  "cases": [
+   {
+    "expected": {
+     "surface": [
+      [
+       -0.02,
+       1.7976931348623157e+308
+      ],
+      [
+       0.0,
+       1.2285714285714286
+      ],
+      [
+       0.01,
+       0.19480519480519476
+      ],
+      [
+       0.02,
+       0.0
+      ]
+     ]
+    },
+    "input": {
+     "returns": [
+      0.02,
+      -0.01,
+      0.015,
+      -0.005,
+      0.0,
+      -0.02,
+      0.008
+     ],
+     "thresholds": [
+      -0.02,
+      0.0,
+      0.01,
+      0.02
+     ]
+    },
+    "name": "mixed-grid"
+   },
+   {
+    "expected": {
+     "surface": [
+      [
+       0.0,
+       1.7976931348623157e+308
+      ],
+      [
+       0.05,
+       0.0
+      ]
+     ]
+    },
+    "input": {
+     "returns": [
+      0.01,
+      0.02,
+      0.03
+     ],
+     "thresholds": [
+      0.0,
+      0.05
+     ]
+    },
+    "name": "all-gains-saturates"
+   },
+   {
+    "expected": {
+     "surface": [
+      [
+       0.0,
+       0.0
+      ]
+     ]
+    },
+    "input": {
+     "returns": [
+      -0.01,
+      -0.02
+     ],
+     "thresholds": [
+      0.0
+     ]
+    },
+    "name": "all-losses-is-zero"
+   },
+   {
+    "expected": {
+     "surface": [
+      [
+       0.5,
+       1.0
+      ],
+      [
+       0.0,
+       1.7976931348623157e+308
+      ]
+     ]
+    },
+    "input": {
+     "returns": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "thresholds": [
+      0.5,
+      0.0
+     ]
+    },
+    "name": "every-observation-at-threshold"
+   },
+   {
+    "expected": {
+     "surface": [
+      [
+       -0.01,
+       1.7976931348623157e+308
+      ],
+      [
+       0.0,
+       1.7976931348623157e+308
+      ],
+      [
+       0.01,
+       1.0
+      ],
+      [
+       0.02,
+       0.0
+      ]
+     ]
+    },
+    "input": {
+     "returns": [
+      0.01
+     ],
+     "thresholds": [
+      -0.01,
+      0.0,
+      0.01,
+      0.02
+     ]
+    },
+    "name": "single-return-covers-both-denominators"
+   },
+   {
+    "expected": {
+     "surface": []
+    },
+    "input": {
+     "returns": [
+      0.01,
+      -0.02
+     ],
+     "thresholds": []
+    },
+    "name": "empty-thresholds"
+   }
+  ],
+  "name": "widget-omega",
+  "reference": {
+   "implementation": "python-reference",
+   "version": "1"
+  },
+  "tolerance": {
+   "atol": 1e-12,
+   "rtol": 1e-12
+  }
+ },
+ "fmt": "estate.data",
+ "kind": "quant.fixture.v1",
+ "updated_at": "2026-12-14T00:00:00Z",
+ "ver": 1
+}
