@@ -134,9 +134,8 @@ pub mod tail;
 pub mod fixtures;
 
 /// Widget factory (WS-D): the JSON-in/JSON-out contract, the widget
-/// registry, and the built-in drawdown, HHI, rolling-beta, momentum,
-/// factor-regression, tail-VaR, omega, and style-box widgets. Requires
-/// the `json` feature.
+/// registry, and the built-in widgets over the WS-C math. Requires the
+/// `json` feature.
 #[cfg(feature = "json")]
 pub mod widget;
 

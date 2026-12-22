@@ -1,0 +1,197 @@
+{
+ "data": {
+  "cases": [
+   {
+    "expected": {
+     "relative_strength": [
+      0.05882352941176472,
+      0.056744273729852024,
+      0.058150205264429156
+     ],
+     "signal": 0.058150205264429156
+    },
+    "input": {
+     "asset": [
+      100.0,
+      103.0,
+      101.0,
+      108.0,
+      111.0,
+      109.0
+     ],
+     "benchmark": [
+      100.0,
+      101.0,
+      100.5,
+      102.0,
+      103.0,
+      102.5
+     ],
+     "window": 3
+    },
+    "name": "ratio-window-3"
+   },
+   {
+    "expected": {
+     "relative_strength": [],
+     "signal": 0.0
+    },
+    "input": {
+     "asset": [
+      10.0,
+      11.0,
+      12.0
+     ],
+     "benchmark": [
+      10.0,
+      10.5,
+      11.0
+     ],
+     "window": 0
+    },
+    "name": "window-zero"
+   },
+   {
+    "expected": {
+     "relative_strength": [],
+     "signal": 0.0
+    },
+    "input": {
+     "asset": [
+      10.0,
+      11.0,
+      12.0
+     ],
+     "benchmark": [
+      10.0,
+      10.5,
+      11.0
+     ],
+     "window": 3
+    },
+    "name": "window-equals-series"
+   },
+   {
+    "expected": {
+     "relative_strength": [
+      0.09090909090909083
+     ],
+     "signal": 0.09090909090909083
+    },
+    "input": {
+     "asset": [
+      10.0,
+      11.0,
+      12.0,
+      13.0,
+      14.0
+     ],
+     "benchmark": [
+      10.0,
+      10.5,
+      11.0
+     ],
+     "window": 2
+    },
+    "name": "unequal-lengths"
+   },
+   {
+    "expected": {
+     "relative_strength": [
+      0.0,
+      0.0
+     ],
+     "signal": 0.0
+    },
+    "input": {
+     "asset": [
+      10.0,
+      11.0,
+      12.0,
+      13.0
+     ],
+     "benchmark": [
+      10.0,
+      0.0,
+      12.0,
+      13.0
+     ],
+     "window": 2
+    },
+    "name": "zero-benchmark-base"
+   },
+   {
+    "expected": {
+     "relative_strength": [
+      0.0,
+      0.0
+     ],
+     "signal": 0.0
+    },
+    "input": {
+     "asset": [
+      10.0,
+      11.0,
+      12.0,
+      13.0
+     ],
+     "benchmark": [
+      10.0,
+      11.0,
+      0.0,
+      13.0
+     ],
+     "window": 2
+    },
+    "name": "zero-benchmark-current"
+   },
+   {
+    "expected": {
+     "relative_strength": [
+      0.0
+     ],
+     "signal": 0.0
+    },
+    "input": {
+     "asset": [
+      10.0,
+      12.0,
+      14.0
+     ],
+     "benchmark": [
+      10.0,
+      12.0,
+      14.0
+     ],
+     "window": 2
+    },
+    "name": "identical-series"
+   },
+   {
+    "expected": {
+     "relative_strength": [],
+     "signal": 0.0
+    },
+    "input": {
+     "asset": [],
+     "benchmark": [],
+     "window": 3
+    },
+    "name": "empty"
+   }
+  ],
+  "name": "widget-momentum-signal",
+  "reference": {
+   "implementation": "python-reference",
+   "version": "1"
+  },
+  "tolerance": {
+   "atol": 1e-12,
+   "rtol": 1e-12
+  }
+ },
+ "fmt": "estate.data",
+ "kind": "quant.fixture.v1",
+ "updated_at": "2026-12-14T00:00:00Z",
+ "ver": 1
+}

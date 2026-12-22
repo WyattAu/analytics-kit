@@ -29,8 +29,10 @@ Cornish-Fisher surface out), the omega surface (`{"returns",
 historical stress replay (`{"weights": {asset: exposure}, "scenario"}`
 in, portfolio shock / contributions / severity out), Brinson
 attribution (four aligned weight and return arrays in, allocation /
-selection / interaction out), and the efficient frontier (`{"mu",
-"cov", "n_points"}` in, `[risk, return]` points out) - each with a
+selection / interaction out), the efficient frontier (`{"mu",
+"cov", "n_points"}` in, `[risk, return]` points out), the tangency
+portfolio, frontier weights at target returns, raw-shock stress replay,
+holdings overlap matrices, and the momentum signal series - each with a
 recorded golden fixture replayed at 100% conformance.
 
 `#![no_std]` + `alloc` core. Returns/ratios are f64 (documented

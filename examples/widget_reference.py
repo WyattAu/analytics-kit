@@ -21,8 +21,15 @@ from pathlib import Path
 
 from attribution_reference import brinson
 from cf_var_reference import expected as cf_var_expected
-from frontier_reference import SPY_QQQ_AGG_COV, SPY_QQQ_AGG_MU, frontier_points
-from momentum_reference import rotation_rank
+from frontier_reference import (
+    RF_DAILY,
+    SPY_QQQ_AGG_COV,
+    SPY_QQQ_AGG_MU,
+    dot,
+    frontier_points,
+    tangency,
+)
+from momentum_reference import momentum_signal, relative_strength, rotation_rank
 from stress_reference import SCENARIOS as STRESS_SCENARIOS
 from stress_reference import replay as stress_replay
 
@@ -739,6 +746,173 @@ def frontier_envelope():
     )
 
 
+TANGENCY_CASES = [
+    ("spy-qqq-agg", SPY_QQQ_AGG_MU, SPY_QQQ_AGG_COV, RF_DAILY),
+    ("two-asset", [0.10, 0.20], [[0.04, 0.02], [0.02, 0.09]], 0.03),
+    ("single-asset", [0.01], [[0.04]], 0.002),
+    ("rf-above-all-returns", [0.01, 0.02], [[0.09, 0.01], [0.01, 0.04]], 0.05),
+]
+
+
+def tangency_widget(mu, cov, rf):
+    """Tangency portfolio stats from the independent frontier reference."""
+    weights, _max_sharpe = tangency(mu, cov, rf)
+    n = len(mu)
+    ret = dot(weights, mu)
+    w_cov = [sum(cov[j][k] * weights[k] for k in range(n)) for j in range(n)]
+    var = dot(weights, w_cov)
+    sd = math.sqrt(max(var, 0.0))
+    sharpe_annual = (ret - rf) / sd * math.sqrt(TRADING_DAYS) if sd > 0.0 else 0.0
+    return {
+        "weights": weights,
+        "expected_return": ret,
+        "variance": var,
+        "sharpe_annual": sharpe_annual,
+    }
+
+
+def tangency_envelope():
+    cases = [
+        {
+            "name": name,
+            "input": {"mu": mu, "cov": cov, "rf": rf},
+            "expected": tangency_widget(mu, cov, rf),
+        }
+        for name, mu, cov, rf in TANGENCY_CASES
+    ]
+    return envelope(
+        "widget-tangency",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 1e-12, "rtol": 1e-12},
+        cases,
+    )
+
+
+FRONTIER_WEIGHTS_CASES = [
+    ("spy-qqq-agg-targets", SPY_QQQ_AGG_MU, SPY_QQQ_AGG_COV, [0.0002, 0.0004, 0.0006]),
+    ("two-asset-targets", [0.10, 0.20], [[0.04, 0.02], [0.02, 0.09]], [0.10, 0.15, 0.20]),
+    (
+        "three-asset-single-target",
+        [0.05, 0.08, 0.03],
+        [[0.02, 0.006, 0.004], [0.006, 0.05, 0.01], [0.004, 0.01, 0.03]],
+        [0.06],
+    ),
+    ("empty-targets", [0.05, 0.08], [[0.02, 0.006], [0.006, 0.05]], []),
+]
+
+
+def frontier_weights_widget(mu, cov, targets):
+    """Merton closed form, evaluated independently of the Rust module."""
+    if not targets:
+        return {"points": []}
+    n = len(mu)
+    x1 = solve(cov, [1.0] * n)
+    x2 = solve(cov, mu)
+    a = sum(x1)
+    b = dot(mu, x1)
+    c = dot(mu, x2)
+    d = a * c - b * b
+    points = []
+    for target in targets:
+        w = [
+            ((c - target * b) / d) * o + ((target * a - b) / d) * q
+            for o, q in zip(x1, x2)
+        ]
+        ret = dot(w, mu)
+        w_cov = [sum(cov[j][k] * w[k] for k in range(n)) for j in range(n)]
+        var = dot(w, w_cov)
+        points.append({"target": ret, "variance": var, "weights": w})
+    return {"points": points}
+
+
+def frontier_weights_envelope():
+    cases = [
+        {
+            "name": name,
+            "input": {"mu": mu, "cov": cov, "targets": targets},
+            "expected": frontier_weights_widget(mu, cov, targets),
+        }
+        for name, mu, cov, targets in FRONTIER_WEIGHTS_CASES
+    ]
+    return envelope(
+        "widget-frontier-weights",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 1e-12, "rtol": 1e-12},
+        cases,
+    )
+
+
+STRESS_SHOCKS_CASES = [
+    (
+        "balanced-gfc-2008",
+        [0.40, 0.15, 0.20, 0.05, 0.05, 0.10, 0.05],
+        [-0.55, -0.54, 0.04, 0.25, 0.20, -0.60, -0.30],
+    ),
+    (
+        "short-market-rates-2022",
+        [-0.50, 0.50, 0.25],
+        [-0.25360574, -0.15728155, -0.30457383],
+    ),
+    ("single-asset", [1.0], [-0.2]),
+    ("zero-weights", [0.0, 0.0], [-0.1, 0.05]),
+    ("empty", [], []),
+]
+
+
+def stress_shocks_envelope():
+    cases = [
+        {
+            "name": name,
+            "input": {"weights": weights, "shocks": shocks},
+            "expected": stress_replay(weights, shocks),
+        }
+        for name, weights, shocks in STRESS_SHOCKS_CASES
+    ]
+    return envelope(
+        "widget-stress-shocks",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 1e-12, "rtol": 1e-12},
+        cases,
+    )
+
+
+MOMENTUM_SIGNAL_CASES = [
+    (
+        "ratio-window-3",
+        [100.0, 103.0, 101.0, 108.0, 111.0, 109.0],
+        [100.0, 101.0, 100.5, 102.0, 103.0, 102.5],
+        3,
+    ),
+    ("window-zero", [10.0, 11.0, 12.0], [10.0, 10.5, 11.0], 0),
+    ("window-equals-series", [10.0, 11.0, 12.0], [10.0, 10.5, 11.0], 3),
+    ("unequal-lengths", [10.0, 11.0, 12.0, 13.0, 14.0], [10.0, 10.5, 11.0], 2),
+    ("zero-benchmark-base", [10.0, 11.0, 12.0, 13.0], [10.0, 0.0, 12.0, 13.0], 2),
+    ("zero-benchmark-current", [10.0, 11.0, 12.0, 13.0], [10.0, 11.0, 0.0, 13.0], 2),
+    ("identical-series", [10.0, 12.0, 14.0], [10.0, 12.0, 14.0], 2),
+    ("empty", [], [], 3),
+]
+
+
+def momentum_signal_envelope():
+    cases = [
+        {
+            "name": name,
+            "input": {"asset": asset, "benchmark": benchmark, "window": window},
+            "expected": {
+                "relative_strength": relative_strength(asset, benchmark, window),
+                "signal": momentum_signal(asset, benchmark, window),
+            },
+        }
+        for name, asset, benchmark, window in MOMENTUM_SIGNAL_CASES
+    ]
+    return envelope(
+        "widget-momentum-signal",
+        {"implementation": "python-reference", "version": "1"},
+        {"atol": 1e-12, "rtol": 1e-12},
+        cases,
+    )
+
+
 def main():
     envelopes = {
         "widget-hhi.json": hhi_envelope(),
@@ -751,6 +925,10 @@ def main():
         "widget-stress.json": stress_envelope(),
         "widget-attribution.json": attribution_envelope(),
         "widget-frontier.json": frontier_envelope(),
+        "widget-tangency.json": tangency_envelope(),
+        "widget-frontier-weights.json": frontier_weights_envelope(),
+        "widget-stress-shocks.json": stress_shocks_envelope(),
+        "widget-momentum-signal.json": momentum_signal_envelope(),
     }
     if "--write" in sys.argv:
         for name, value in envelopes.items():
