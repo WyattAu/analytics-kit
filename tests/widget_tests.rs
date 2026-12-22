@@ -25,6 +25,10 @@ const STRESS_FIXTURE: &str = include_str!("fixtures/widget-stress.json");
 const ATTRIBUTION_FIXTURE: &str = include_str!("fixtures/widget-attribution.json");
 const FRONTIER_FIXTURE: &str = include_str!("fixtures/widget-frontier.json");
 const OVERLAP_FIXTURE: &str = include_str!("fixtures/widget-overlap.json");
+const TANGENCY_FIXTURE: &str = include_str!("fixtures/widget-tangency.json");
+const FRONTIER_WEIGHTS_FIXTURE: &str = include_str!("fixtures/widget-frontier-weights.json");
+const STRESS_SHOCKS_FIXTURE: &str = include_str!("fixtures/widget-stress-shocks.json");
+const MOMENTUM_SIGNAL_FIXTURE: &str = include_str!("fixtures/widget-momentum-signal.json");
 
 fn drawdown_fixture() -> Fixture {
     Fixture::from_json_str(DRAWDOWN_FIXTURE).expect("widget fixture envelope")
@@ -296,6 +300,11 @@ fn widget_fixtures_are_harness_recorded() {
         STRESS_FIXTURE,
         ATTRIBUTION_FIXTURE,
         FRONTIER_FIXTURE,
+        OVERLAP_FIXTURE,
+        TANGENCY_FIXTURE,
+        FRONTIER_WEIGHTS_FIXTURE,
+        STRESS_SHOCKS_FIXTURE,
+        MOMENTUM_SIGNAL_FIXTURE,
     ] {
         let raw: Value = serde_json::from_str(text).expect("fixture json");
         let data = &raw["data"];
@@ -348,14 +357,18 @@ fn registry_rejects_duplicate_names() {
             "drawdown",
             "factor-regression",
             "frontier",
+            "frontier-weights",
             "hhi",
             "momentum",
+            "momentum-signal",
             "omega",
             "overlap",
             "rolling-beta",
             "stress",
+            "stress-shocks",
             "stylebox",
-            "tail-var"
+            "tail-var",
+            "tangency"
         ]
     );
 }
@@ -1107,4 +1120,216 @@ fn overlap_widget_replays_and_rejects_malformed_input() {
     assert_eq!(weighted[1][1], json!(1.0));
     assert_eq!(weighted[0][1], value["weighted"][1][0]);
     assert_eq!(value["jaccard"][0][1], json!(1.0 / 3.0));
+}
+
+/// Replay one widget fixture through the built-in registry and assert
+/// 100% conformance over the expected case count.
+fn assert_widget_fixture_replays(name: &str, fixture_text: &str, cases: usize) {
+    let fixture = Fixture::from_json_str(fixture_text).expect("widget fixture envelope");
+    let registry = builtin_registry();
+    let report = fixture
+        .replay(|input| {
+            registry
+                .compute(name, &WidgetInput::new(input.clone()))
+                .map(WidgetOutput::into_value)
+        })
+        .expect("replay");
+    assert!(
+        report.is_fully_conformant(),
+        "{report}: {:#?}",
+        report.mismatches()
+    );
+    assert_eq!(report.conformance_pct(), 100.0, "{report}");
+    assert_eq!(report.cases(), cases, "{name}");
+    assert!(report.comparisons() > 0);
+}
+
+#[test]
+fn tangency_widget_replays_golden_fixture_at_100_percent() {
+    assert_widget_fixture_replays("tangency", TANGENCY_FIXTURE, 4);
+}
+
+#[test]
+fn frontier_weights_widget_replays_golden_fixture_at_100_percent() {
+    assert_widget_fixture_replays("frontier-weights", FRONTIER_WEIGHTS_FIXTURE, 4);
+}
+
+#[test]
+fn stress_shocks_widget_replays_golden_fixture_at_100_percent() {
+    assert_widget_fixture_replays("stress-shocks", STRESS_SHOCKS_FIXTURE, 5);
+}
+
+#[test]
+fn momentum_signal_widget_replays_golden_fixture_at_100_percent() {
+    assert_widget_fixture_replays("momentum-signal", MOMENTUM_SIGNAL_FIXTURE, 8);
+}
+
+#[test]
+fn tangency_widget_rejects_malformed_input() {
+    let registry = builtin_registry();
+    for input in [
+        json!({}),
+        json!({"mu": [0.1], "cov": [[0.04]]}),
+        json!({"mu": [], "cov": [], "rf": 0.0}),
+        json!({"mu": [0.1, 0.2], "cov": [[0.04]], "rf": 0.0}),
+        json!({"mu": [0.1, 0.2], "cov": [[1.0, 1.0], [1.0, 1.0]], "rf": 0.0}),
+        json!({"mu": [0.05, 0.05], "cov": [[0.04, 0.0], [0.0, 0.09]], "rf": 0.05}),
+        json!({"mu": [0.1, null], "cov": [[0.04, 0.0], [0.0, 0.09]], "rf": 0.0}),
+        json!({"mu": [0.1], "cov": [[0.04]], "rf": "nope"}),
+    ] {
+        let err = registry
+            .compute("tangency", &WidgetInput::new(input))
+            .expect_err("malformed");
+        assert!(
+            matches!(err, WidgetError::MalformedInput(_)),
+            "unexpected: {err}"
+        );
+    }
+    // JSON cannot carry a non-finite number: an overflowing literal is
+    // already rejected at the parse boundary (NS-23).
+    assert!(WidgetInput::from_json_str(r#"{"mu":[1e999],"cov":[[0.04]],"rf":0.0}"#).is_err());
+}
+
+#[test]
+fn tangency_widget_normalizes_and_reports_negative_sharpe() {
+    let registry = builtin_registry();
+    // rf above every expected return: the direction sums negative, the
+    // normalized portfolio is fully invested, and its Sharpe is negative.
+    let output = registry
+        .compute(
+            "tangency",
+            &WidgetInput::new(json!({
+                "mu": [0.01, 0.02],
+                "cov": [[0.09, 0.01], [0.01, 0.04]],
+                "rf": 0.05
+            })),
+        )
+        .expect("defined");
+    let value = output.as_value();
+    let weights = value["weights"].as_array().expect("weights");
+    assert_eq!(weights.len(), 2);
+    let total: f64 = weights.iter().map(|w| w.as_f64().expect("weight")).sum();
+    assert!((total - 1.0).abs() < 1e-12, "weights sum to one: {total}");
+    assert!(
+        value["sharpe_annual"].as_f64().expect("sharpe") < 0.0,
+        "negative Sharpe for an above-return rf"
+    );
+}
+
+#[test]
+fn frontier_weights_widget_rejects_malformed_input() {
+    let registry = builtin_registry();
+    for input in [
+        json!({}),
+        json!({"mu": [0.1], "cov": [[0.04]]}),
+        json!({"mu": [0.1], "cov": "nope", "targets": [0.1]}),
+        json!({"mu": [], "cov": [], "targets": [0.1]}),
+        json!({"mu": [0.1, 0.2], "cov": [[0.04, 0.02]], "targets": [0.1]}),
+        json!({"mu": [0.1, 0.2], "cov": [[1.0, 1.0], [1.0, 1.0]], "targets": [0.1]}),
+        json!({"mu": [0.1, 0.2], "cov": [[0.04, 0.02], [0.02, 0.09]], "targets": [null]}),
+        // single asset: the Merton system is degenerate by construction
+        json!({"mu": [0.01], "cov": [[0.04]], "targets": [0.01]}),
+    ] {
+        let err = registry
+            .compute("frontier-weights", &WidgetInput::new(input))
+            .expect_err("malformed");
+        assert!(
+            matches!(err, WidgetError::MalformedInput(_)),
+            "unexpected: {err}"
+        );
+    }
+}
+
+#[test]
+fn frontier_weights_widget_empty_targets_is_empty() {
+    let registry = builtin_registry();
+    let output = registry
+        .compute(
+            "frontier-weights",
+            &WidgetInput::new(json!({
+                "mu": [0.05, 0.08],
+                "cov": [[0.02, 0.006], [0.006, 0.05]],
+                "targets": []
+            })),
+        )
+        .expect("defined");
+    assert_eq!(output.as_value()["points"], json!([]));
+}
+
+#[test]
+fn stress_shocks_widget_rejects_malformed_input() {
+    let registry = builtin_registry();
+    for input in [
+        json!({}),
+        json!({"weights": [0.5]}),
+        json!({"shocks": [-0.1]}),
+        json!({"weights": [0.5], "shocks": []}),
+        json!({"weights": [0.5, null], "shocks": [-0.1, 0.2]}),
+        json!({"weights": [0.5, 0.5], "shocks": [-0.1, "nope"]}),
+    ] {
+        let err = registry
+            .compute("stress-shocks", &WidgetInput::new(input))
+            .expect_err("malformed");
+        assert!(
+            matches!(err, WidgetError::MalformedInput(_)),
+            "unexpected: {err}"
+        );
+    }
+}
+
+#[test]
+fn stress_shocks_widget_empty_is_the_empty_portfolio() {
+    let registry = builtin_registry();
+    let output = registry
+        .compute(
+            "stress-shocks",
+            &WidgetInput::new(json!({"weights": [], "shocks": []})),
+        )
+        .expect("defined");
+    let value = output.as_value();
+    assert_eq!(value["portfolio_shock"], json!(0.0));
+    assert_eq!(value["per_asset_contribution"], json!([]));
+    assert_eq!(value["worst_asset"], json!(null));
+    assert_eq!(value["drawdown_class"], json!("no-loss"));
+}
+
+#[test]
+fn momentum_signal_widget_rejects_malformed_input() {
+    let registry = builtin_registry();
+    for input in [
+        json!({}),
+        json!({"asset": [1.0], "benchmark": [1.0]}),
+        json!({"asset": [1.0], "benchmark": [1.0], "window": -1}),
+        json!({"asset": [1.0], "benchmark": [1.0], "window": 2.5}),
+        json!({"asset": "nope", "benchmark": [1.0], "window": 2}),
+        json!({"asset": [1.0, null], "benchmark": [1.0, 2.0], "window": 1}),
+    ] {
+        let err = registry
+            .compute("momentum-signal", &WidgetInput::new(input))
+            .expect_err("malformed");
+        assert!(
+            matches!(err, WidgetError::MalformedInput(_)),
+            "unexpected: {err}"
+        );
+    }
+}
+
+#[test]
+fn momentum_signal_widget_window_policy() {
+    let registry = builtin_registry();
+    for window in [0, 10] {
+        let output = registry
+            .compute(
+                "momentum-signal",
+                &WidgetInput::new(json!({
+                    "asset": [10.0, 11.0, 12.0],
+                    "benchmark": [10.0, 10.5, 11.0],
+                    "window": window
+                })),
+            )
+            .expect("defined");
+        let value = output.as_value();
+        assert_eq!(value["relative_strength"], json!([]), "window {window}");
+        assert_eq!(value["signal"], json!(0.0), "window {window}");
+    }
 }

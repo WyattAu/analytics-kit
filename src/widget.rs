@@ -13,8 +13,14 @@
 //! [`crate::omega::omega_surface`]), [`StyleBoxWidget`] (wraps
 //! [`crate::stylebox::classify`]), [`StressWidget`] (wraps
 //! [`crate::stress::replay`]), [`AttributionWidget`] (wraps
-//! [`crate::attribution::brinson`]), and [`FrontierWidget`] (wraps
-//! [`crate::frontier::frontier_points`]).
+//! [`crate::attribution::brinson`]), [`FrontierWidget`] (wraps
+//! [`crate::frontier::frontier_points`]), [`OverlapWidget`] (wraps
+//! [`crate::overlap`]), [`TangencyWidget`] (wraps
+//! [`crate::frontier::tangency_portfolio`]), [`FrontierWeightsWidget`]
+//! (wraps [`crate::frontier::frontier`]), [`StressShocksWidget`] (wraps
+//! [`crate::stress::replay_shocks`]), and [`MomentumSignalWidget`]
+//! (wraps [`crate::momentum::relative_strength`] with
+//! [`crate::momentum::momentum_signal`]).
 //!
 //! ## Serialization contract
 //!
@@ -73,6 +79,18 @@ pub const ATTRIBUTION_WIDGET: &str = "attribution";
 
 /// Stable name of the efficient-frontier widget.
 pub const FRONTIER_WIDGET: &str = "frontier";
+
+/// Stable name of the tangency (maximum-Sharpe) widget.
+pub const TANGENCY_WIDGET: &str = "tangency";
+
+/// Stable name of the frontier-weights widget.
+pub const FRONTIER_WEIGHTS_WIDGET: &str = "frontier-weights";
+
+/// Stable name of the raw-shock stress-replay widget.
+pub const STRESS_SHOCKS_WIDGET: &str = "stress-shocks";
+
+/// Stable name of the momentum-signal widget.
+pub const MOMENTUM_SIGNAL_WIDGET: &str = "momentum-signal";
 
 /// DOJ band: HHI below 1500 (on the 0-10,000 scale).
 pub const DOJ_UNCONCENTRATED: &str = "unconcentrated";
@@ -241,6 +259,10 @@ impl WidgetRegistry {
         let _ = registry.register(Box::new(AttributionWidget));
         let _ = registry.register(Box::new(FrontierWidget));
         let _ = registry.register(Box::new(OverlapWidget));
+        let _ = registry.register(Box::new(TangencyWidget));
+        let _ = registry.register(Box::new(FrontierWeightsWidget));
+        let _ = registry.register(Box::new(StressShocksWidget));
+        let _ = registry.register(Box::new(MomentumSignalWidget));
         registry
     }
 
@@ -932,32 +954,76 @@ impl Widget for StressWidget {
             .collect();
         let result = crate::stress::replay(&aligned, &scenario)
             .map_err(|err| WidgetError::MalformedInput(format!("stress replay failed: {err}")))?;
-        let mut output = Map::new();
-        output.insert(
-            "portfolio_shock".to_string(),
-            json_number(result.portfolio_shock),
-        );
-        output.insert(
-            "per_asset_contribution".to_string(),
-            Value::Array(
-                result
-                    .per_asset_contribution
-                    .into_iter()
-                    .map(json_number)
-                    .collect(),
-            ),
-        );
-        output.insert(
-            "worst_asset".to_string(),
+        Ok(WidgetOutput::new(stress_result_value(&result)))
+    }
+}
+
+/// Serialize a [`crate::stress::StressResult`] as the shared stress
+/// output object: `{"portfolio_shock", "per_asset_contribution",
+/// "worst_asset", "drawdown_class"}`.
+fn stress_result_value(result: &crate::stress::StressResult) -> Value {
+    let mut output = Map::new();
+    output.insert(
+        "portfolio_shock".to_string(),
+        json_number(result.portfolio_shock),
+    );
+    output.insert(
+        "per_asset_contribution".to_string(),
+        Value::Array(
             result
-                .worst_asset
-                .map_or(Value::Null, |index| Value::from(index as u64)),
-        );
-        output.insert(
-            "drawdown_class".to_string(),
-            Value::from(result.drawdown_class.as_str()),
-        );
-        Ok(WidgetOutput::new(Value::Object(output)))
+                .per_asset_contribution
+                .iter()
+                .map(|&c| json_number(c))
+                .collect(),
+        ),
+    );
+    output.insert(
+        "worst_asset".to_string(),
+        result
+            .worst_asset
+            .map_or(Value::Null, |index| Value::from(index as u64)),
+    );
+    output.insert(
+        "drawdown_class".to_string(),
+        Value::from(result.drawdown_class.as_str()),
+    );
+    Value::Object(output)
+}
+
+/// The raw-shock stress-replay widget (A-08 surface, custom scenarios):
+/// wraps [`crate::stress::replay_shocks`].
+///
+/// Input: `{"weights": [number, ...], "shocks": [number, ...]}`, both
+/// aligned and the same length. Weights are return-space exposures
+/// (negative for shorts) and shocks simple returns; unlike the
+/// [`StressWidget`] the shocks are caller-supplied, so any window can be
+/// replayed without a named scenario.
+///
+/// Output: `{"portfolio_shock": number, "per_asset_contribution":
+/// [number, ...], "worst_asset": integer | null, "drawdown_class":
+/// string}`.
+///
+/// Edge policy: mismatched lengths are malformed input (the module's
+/// [`crate::stress::StressError::LengthMismatch`]); empty slices are the
+/// empty portfolio, a defined replay (zero shock, `worst_asset` null),
+/// never an error. A non-finite weight or shock is rejected by the
+/// module (NS-23) as malformed input, never propagated; JSON cannot
+/// carry one anyway (an overflowing literal fails at the parse
+/// boundary).
+#[derive(Debug, Default, Clone, Copy)]
+pub struct StressShocksWidget;
+
+impl Widget for StressShocksWidget {
+    fn name(&self) -> &'static str {
+        STRESS_SHOCKS_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let weights = f64_array(input, "weights")?;
+        let shocks = f64_array(input, "shocks")?;
+        let result = crate::stress::replay_shocks(&weights, &shocks)
+            .map_err(|err| WidgetError::MalformedInput(format!("stress replay failed: {err}")))?;
+        Ok(WidgetOutput::new(stress_result_value(&result)))
     }
 }
 
@@ -1146,6 +1212,172 @@ impl Widget for OverlapWidget {
         let mut output = Map::new();
         output.insert("jaccard".to_string(), Value::Array(matrix_rows(&jaccard)));
         output.insert("weighted".to_string(), Value::Array(matrix_rows(&weighted)));
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// The tangency (maximum-Sharpe) widget (W-06 base): wraps
+/// [`crate::frontier::tangency_portfolio`].
+///
+/// Input: `{"mu": [number, ...], "cov": [[number, ...], ...],
+/// "rf": number}` with `cov` an `n x n` covariance matrix.
+///
+/// Output: `{"weights": [...], "expected_return": number, "variance":
+/// number, "sharpe_annual": number}`: the fully invested tangency weights
+/// (negative entries are shorts), the realized return and variance, and
+/// the annualised Sharpe (`sqrt(252)` scaling, daily returns assumed).
+///
+/// Edge policy follows the frontier module: empty or mismatched inputs,
+/// a non-finite value (NS-23), a singular covariance (L-1: the solve is
+/// refused), or a direction summing to zero (no normalization exists)
+/// make the tangency portfolio undefined, surfaced as malformed input.
+/// `sharpe_annual` is `0.0` at zero volatility, and a direction summing
+/// negative yields a normalized portfolio with a negative Sharpe (the
+/// normalization, not the direction, is what is reported).
+#[derive(Debug, Default, Clone, Copy)]
+pub struct TangencyWidget;
+
+impl Widget for TangencyWidget {
+    fn name(&self) -> &'static str {
+        TANGENCY_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let mu = f64_array(input, "mu")?;
+        let cov_value = input
+            .get("cov")
+            .ok_or_else(|| WidgetError::MalformedInput("missing `cov`".to_string()))?;
+        let cov: Vec<Vec<f64>> = serde_json::from_value(cov_value.clone()).map_err(|err| {
+            WidgetError::MalformedInput(format!("`cov` must be a matrix of numbers: {err}"))
+        })?;
+        let rf = input.get("rf").and_then(Value::as_f64).ok_or_else(|| {
+            WidgetError::MalformedInput("missing or non-numeric `rf`".to_string())
+        })?;
+        let tangency = crate::frontier::tangency_portfolio(&mu, &cov, rf).ok_or_else(|| {
+            WidgetError::MalformedInput(
+                "tangency failed: empty or mismatched inputs, non-finite values, singular \
+                 covariance, or a degenerate frontier"
+                    .to_string(),
+            )
+        })?;
+        let mut output = Map::new();
+        output.insert(
+            "weights".to_string(),
+            Value::Array(tangency.weights.into_iter().map(json_number).collect()),
+        );
+        output.insert(
+            "expected_return".to_string(),
+            json_number(tangency.expected_return),
+        );
+        output.insert("variance".to_string(), json_number(tangency.variance));
+        output.insert(
+            "sharpe_annual".to_string(),
+            json_number(tangency.sharpe_annual),
+        );
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// The frontier-weights widget (W-06 allocation table): wraps
+/// [`crate::frontier::frontier`].
+///
+/// Input: `{"mu": [number, ...], "cov": [[number, ...], ...],
+/// "targets": [number, ...]}` with `cov` an `n x n` covariance matrix.
+///
+/// Output: `{"points": [{"target": number, "variance": number,
+/// "weights": [number, ...]}, ...]}`, one entry per input target in
+/// order; `target` is the realized expected return of the weights (the
+/// frontier is sampled at the requested target, not exactly on it when
+/// the target is off the frontier).
+///
+/// Edge policy follows the frontier module: an empty target list is
+/// defined (an empty point list); any target that is non-finite (NS-23),
+/// or an empty or mismatched `mu`/`cov`, a singular covariance (L-1), or
+/// a degenerate frontier makes the whole list malformed input. A
+/// single-asset universe is degenerate by construction (the frontier
+/// collapses to one point and the weight solve has no unique direction),
+/// so it is malformed input here as well.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct FrontierWeightsWidget;
+
+impl Widget for FrontierWeightsWidget {
+    fn name(&self) -> &'static str {
+        FRONTIER_WEIGHTS_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let mu = f64_array(input, "mu")?;
+        let cov_value = input
+            .get("cov")
+            .ok_or_else(|| WidgetError::MalformedInput("missing `cov`".to_string()))?;
+        let cov: Vec<Vec<f64>> = serde_json::from_value(cov_value.clone()).map_err(|err| {
+            WidgetError::MalformedInput(format!("`cov` must be a matrix of numbers: {err}"))
+        })?;
+        let targets = f64_array(input, "targets")?;
+        let points = crate::frontier::frontier(&mu, &cov, &targets).ok_or_else(|| {
+            WidgetError::MalformedInput(
+                "frontier weights failed: empty or mismatched inputs, non-finite targets, \
+                 singular covariance, or a degenerate frontier"
+                    .to_string(),
+            )
+        })?;
+        let points: Vec<Value> = points
+            .into_iter()
+            .map(|point| {
+                let mut row = Map::new();
+                row.insert("target".to_string(), json_number(point.target));
+                row.insert("variance".to_string(), json_number(point.variance));
+                row.insert(
+                    "weights".to_string(),
+                    Value::Array(point.weights.into_iter().map(json_number).collect()),
+                );
+                Value::Object(row)
+            })
+            .collect();
+        let mut output = Map::new();
+        output.insert("points".to_string(), Value::Array(points));
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// The momentum-signal widget (W-16 base, single asset): wraps
+/// [`crate::momentum::relative_strength`] with
+/// [`crate::momentum::momentum_signal`].
+///
+/// Input: `{"asset": [number, ...], "benchmark": [number, ...],
+/// "window": integer}`. The [`MomentumWidget`] ranks a set by the latest
+/// score; this widget exposes the whole relative-strength series of one
+/// asset plus its latest signal.
+///
+/// Output: `{"relative_strength": [number, ...], "signal": number}`,
+/// one series value per observation with a full lookback.
+///
+/// Edge policy follows the momentum module: empty series, `window` 0,
+/// or `window` at or beyond the aligned length yields an empty series and
+/// `signal` `0.0` (no evidence is neutral, not negative); unequal
+/// lengths use the common prefix; a zero benchmark base or current price
+/// is `0.0` (L-1), never a division; a NaN propagates (NS-23) and JSON
+/// emits it as `null`, never a finite substitute.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct MomentumSignalWidget;
+
+impl Widget for MomentumSignalWidget {
+    fn name(&self) -> &'static str {
+        MOMENTUM_SIGNAL_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let asset = f64_array(input, "asset")?;
+        let benchmark = f64_array(input, "benchmark")?;
+        let window = usize_field(input, "window")?;
+        let series = crate::momentum::relative_strength(&asset, &benchmark, window);
+        let signal = crate::momentum::momentum_signal(&asset, &benchmark, window);
+        let mut output = Map::new();
+        output.insert(
+            "relative_strength".to_string(),
+            Value::Array(series.into_iter().map(json_number).collect()),
+        );
+        output.insert("signal".to_string(), json_number(signal));
         Ok(WidgetOutput::new(Value::Object(output)))
     }
 }

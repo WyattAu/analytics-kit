@@ -1,0 +1,135 @@
+{
+ "data": {
+  "cases": [
+   {
+    "expected": {
+     "drawdown_class": "extreme",
+     "per_asset_contribution": [
+      -0.22000000000000003,
+      -0.081,
+      0.008,
+      0.0125,
+      0.010000000000000002,
+      -0.06,
+      -0.015
+     ],
+     "portfolio_shock": -0.34550000000000003,
+     "worst_asset": 0
+    },
+    "input": {
+     "shocks": [
+      -0.55,
+      -0.54,
+      0.04,
+      0.25,
+      0.2,
+      -0.6,
+      -0.3
+     ],
+     "weights": [
+      0.4,
+      0.15,
+      0.2,
+      0.05,
+      0.05,
+      0.1,
+      0.05
+     ]
+    },
+    "name": "balanced-gfc-2008"
+   },
+   {
+    "expected": {
+     "drawdown_class": "mild",
+     "per_asset_contribution": [
+      0.12680287,
+      -0.078640775,
+      -0.0761434575
+     ],
+     "portfolio_shock": -0.02798136249999998,
+     "worst_asset": 1
+    },
+    "input": {
+     "shocks": [
+      -0.25360574,
+      -0.15728155,
+      -0.30457383
+     ],
+     "weights": [
+      -0.5,
+      0.5,
+      0.25
+     ]
+    },
+    "name": "short-market-rates-2022"
+   },
+   {
+    "expected": {
+     "drawdown_class": "severe",
+     "per_asset_contribution": [
+      -0.2
+     ],
+     "portfolio_shock": -0.2,
+     "worst_asset": 0
+    },
+    "input": {
+     "shocks": [
+      -0.2
+     ],
+     "weights": [
+      1.0
+     ]
+    },
+    "name": "single-asset"
+   },
+   {
+    "expected": {
+     "drawdown_class": "no-loss",
+     "per_asset_contribution": [
+      -0.0,
+      0.0
+     ],
+     "portfolio_shock": 0.0,
+     "worst_asset": 0
+    },
+    "input": {
+     "shocks": [
+      -0.1,
+      0.05
+     ],
+     "weights": [
+      0.0,
+      0.0
+     ]
+    },
+    "name": "zero-weights"
+   },
+   {
+    "expected": {
+     "drawdown_class": "no-loss",
+     "per_asset_contribution": [],
+     "portfolio_shock": 0,
+     "worst_asset": null
+    },
+    "input": {
+     "shocks": [],
+     "weights": []
+    },
+    "name": "empty"
+   }
+  ],
+  "name": "widget-stress-shocks",
+  "reference": {
+   "implementation": "python-reference",
+   "version": "1"
+  },
+  "tolerance": {
+   "atol": 1e-12,
+   "rtol": 1e-12
+  }
+ },
+ "fmt": "estate.data",
+ "kind": "quant.fixture.v1",
+ "updated_at": "2026-12-14T00:00:00Z",
+ "ver": 1
+}
