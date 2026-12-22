@@ -119,6 +119,22 @@ pub fn rolling_information_ratio(asset: &[f64], benchmark: &[f64], window: usize
         .collect()
 }
 
+/// Per-asset rolling-beta heatmap over a shared benchmark: one row per
+/// asset (input order), one column per full window.
+///
+/// Row `i` is exactly `rolling_beta(assets[i], benchmark, window)`, so
+/// every row follows the [module](self) window, edge, NaN, and tolerance
+/// policies, and all rows have the same length (the common prefix with
+/// the benchmark). An empty asset list is an empty matrix; an asset list
+/// with no full window is a matrix of empty rows.
+#[must_use]
+pub fn rolling_beta_heatmap(assets: &[&[f64]], benchmark: &[f64], window: usize) -> Vec<Vec<f64>> {
+    assets
+        .iter()
+        .map(|asset| rolling_beta(asset, benchmark, window))
+        .collect()
+}
+
 /// `numerator / denominator` with the L-1 zero-denominator convention:
 /// a positive denominator divides, an exact zero yields `0.0`, and a
 /// non-finite denominator propagates NaN (never a finite substitute).
@@ -172,4 +188,43 @@ fn windows<'a>(
         0
     };
     (0..count).map(move |i| (&asset[i..i + window], &benchmark[i..i + window]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[cfg(not(feature = "std"))]
+    use alloc::vec;
+
+    #[test]
+    fn heatmap_rows_are_the_single_asset_betas() {
+        let benchmark = [0.01, -0.02, 0.03, 0.0, 0.02];
+        let a = [0.02, -0.03, 0.05, 0.01, 0.01];
+        let b = [0.0, 0.01, -0.01, 0.02, 0.03];
+        let heatmap = rolling_beta_heatmap(&[&a, &b], &benchmark, 3);
+        assert_eq!(heatmap.len(), 2);
+        assert_eq!(heatmap[0], rolling_beta(&a, &benchmark, 3));
+        assert_eq!(heatmap[1], rolling_beta(&b, &benchmark, 3));
+        assert_eq!(heatmap[0].len(), 3);
+    }
+
+    #[test]
+    fn heatmap_edges() {
+        let benchmark = [0.01, -0.02, 0.03];
+        assert!(rolling_beta_heatmap(&[], &benchmark, 2).is_empty());
+        assert_eq!(
+            rolling_beta_heatmap(&[&benchmark], &benchmark, 0),
+            vec![Vec::<f64>::new()]
+        );
+        assert_eq!(
+            rolling_beta_heatmap(&[&benchmark], &benchmark, 4),
+            vec![Vec::<f64>::new()]
+        );
+        // A constant benchmark window carries no beta information (L-1).
+        let constant = [0.01, 0.01, 0.01];
+        assert_eq!(
+            rolling_beta_heatmap(&[&benchmark], &constant, 2),
+            vec![vec![0.0, 0.0]]
+        );
+    }
 }

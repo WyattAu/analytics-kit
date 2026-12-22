@@ -15,6 +15,7 @@ use analytics_kit::frontier;
 use analytics_kit::overlap;
 use analytics_kit::rolling;
 use analytics_kit::stylebox;
+use analytics_kit::tail;
 
 fn fixture(name: &str) -> serde_json::Value {
     let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -372,4 +373,73 @@ fn overlap_matches_golden_fixture_spy_qqq() {
         .abs()
             < 1e-12
     );
+}
+
+/// Case-level conformance for a recorded `input`/`expected` fixture:
+/// f64 leaves use the fixture's combined tolerance (NS-20).
+fn assert_close(actual: f64, expected: f64, atol: f64, rtol: f64, case: &str) {
+    assert!(
+        (actual - expected).abs() <= atol + rtol * expected.abs(),
+        "{case}: {actual} vs {expected}"
+    );
+}
+
+#[test]
+fn historical_var_matches_golden_fixture() {
+    let fx = fixture("tail-historical-var.json");
+    let atol = fx["data"]["tolerance"]["atol"].as_f64().unwrap();
+    let rtol = fx["data"]["tolerance"]["rtol"].as_f64().unwrap();
+    for case in fx["data"]["cases"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let returns: Vec<f64> = case["input"]["returns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
+        let confidence = case["input"]["confidence"].as_f64().unwrap();
+        let expected = case["expected"].as_f64().unwrap();
+        let actual = tail::historical_var(&returns, confidence).expect("fixture series non-empty");
+        assert_close(actual, expected, atol, rtol, name);
+    }
+}
+
+#[test]
+fn rolling_heatmap_matches_golden_fixture() {
+    let fx = fixture("rolling-heatmap.json");
+    let atol = fx["data"]["tolerance"]["atol"].as_f64().unwrap();
+    let rtol = fx["data"]["tolerance"]["rtol"].as_f64().unwrap();
+    for case in fx["data"]["cases"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let assets: Vec<Vec<f64>> = case["input"]["assets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                row.as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_f64().unwrap())
+                    .collect()
+            })
+            .collect();
+        let benchmark: Vec<f64> = case["input"]["benchmark"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
+        let window = case["input"]["window"].as_u64().unwrap() as usize;
+        let refs: Vec<&[f64]> = assets.iter().map(Vec::as_slice).collect();
+        let actual = rolling::rolling_beta_heatmap(&refs, &benchmark, window);
+        let expected = case["expected"]["beta"].as_array().unwrap();
+        assert_eq!(actual.len(), expected.len(), "{name}: row count");
+        for (row, expected_row) in actual.iter().zip(expected) {
+            let expected_row = expected_row.as_array().unwrap();
+            assert_eq!(row.len(), expected_row.len(), "{name}: column count");
+            for (&a, e) in row.iter().zip(expected_row) {
+                assert_close(a, e.as_f64().unwrap(), atol, rtol, name);
+            }
+        }
+    }
 }

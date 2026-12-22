@@ -1,6 +1,7 @@
 //! N-03 property-suite scaffold: the reusable contract for analytics
-//! functions, with its first five consumers (drawdown, HHI, rolling
-//! beta, Cornish-Fisher VaR, omega surface).
+//! functions, with its first seven consumers (drawdown, HHI, rolling
+//! beta, Cornish-Fisher VaR, omega surface, historical VaR, rolling-beta
+//! heatmap).
 //!
 //! ## Scaffold contract
 //!
@@ -40,6 +41,10 @@
 //!   non-increasing in the threshold; and zero-denominator resilient
 //!   (L-1: an all-gains sample saturates at the documented finite
 //!   value, never `+infinity`).
+//! - **historical VaR**: bounded by the observed sample support
+//!   (never extrapolates) and monotone non-decreasing in the confidence.
+//! - **rolling-beta heatmap**: exactly the stack of the per-asset rows
+//!   `rolling_beta(asset, benchmark, window)`, one row per asset.
 //!
 //! `tests/property_tests.rs` keeps the per-function invariant suite
 //! (bounds, signs, lengths); this file is the general contract.
@@ -51,12 +56,12 @@ use analytics_kit::attribution::{brinson, Brinson, BrinsonError, IDENTITY_ATOL, 
 use analytics_kit::concentration::{hhi, ConcentrationError};
 use analytics_kit::drawdown::{analyze, Drawdown};
 use analytics_kit::omega::{omega, omega_surface, OMEGA_SATURATED};
-use analytics_kit::rolling::rolling_beta;
+use analytics_kit::rolling::{rolling_beta, rolling_beta_heatmap};
 use analytics_kit::stylebox::{
     classify, classify_with_threshold, style_cells, style_score, stylebox_from_loadings, Loadings,
     StyleScore,
 };
-use analytics_kit::tail::{cornish_fisher_var, CornishFisherVar, VarResult};
+use analytics_kit::tail::{cornish_fisher_var, historical_var, CornishFisherVar, VarResult};
 
 /// Bound on well-formed f64 observations: large enough to exercise
 /// magnitudes, small enough that squaring and summing cannot overflow.
@@ -132,6 +137,14 @@ fn tail_input() -> impl Strategy<Value = (Vec<f64>, f64)> {
             Just(2.0),
             0.01f64..0.99,
         ],
+    )
+}
+
+fn heatmap_input() -> impl Strategy<Value = (Vec<Vec<f64>>, Vec<f64>, usize)> {
+    (
+        prop::collection::vec(f64_series(), 0..4),
+        f64_series(),
+        prop_oneof![Just(0usize), Just(1), Just(2), Just(60), 0usize..25],
     )
 }
 
@@ -251,6 +264,41 @@ analytics_properties!(
     },
     call: |(returns, confidence): (Vec<f64>, f64)| cornish_fisher_var(&returns, confidence),
     observe: |out: &VarResult<CornishFisherVar>| tail_observe(out),
+);
+
+// Consumer 6: historical VaR. Well formed: a non-empty finite sample
+// and a confidence strictly inside (0, 1); the estimate is then one
+// order statistic or an interpolation of two neighbours, so finite.
+analytics_properties!(
+    historical_var_contract,
+    input: tail_input(),
+    well_formed: |input: &(Vec<f64>, f64)| {
+        let (returns, confidence) = input;
+        !returns.is_empty() && bounded(returns) && *confidence > 0.0 && *confidence < 1.0
+    },
+    call: |(returns, confidence): (Vec<f64>, f64)| historical_var(&returns, confidence),
+    observe: |out: &VarResult<f64>| out.iter().copied().collect::<Vec<_>>(),
+);
+
+// Consumer 7: rolling-beta heatmap. Well formed: finite bounded rows and
+// benchmark with a window that fits every asset's common prefix.
+analytics_properties!(
+    rolling_beta_heatmap_contract,
+    input: heatmap_input(),
+    well_formed: |input: &(Vec<Vec<f64>>, Vec<f64>, usize)| {
+        let (assets, benchmark, window) = input;
+        assets.iter().all(|asset| bounded(asset))
+            && bounded(benchmark)
+            && *window >= 2
+            && assets
+                .iter()
+                .all(|asset| *window <= asset.len().min(benchmark.len()))
+    },
+    call: |(assets, benchmark, window): (Vec<Vec<f64>>, Vec<f64>, usize)| {
+        let refs: Vec<&[f64]> = assets.iter().map(Vec::as_slice).collect();
+        rolling_beta_heatmap(&refs, &benchmark, window)
+    },
+    observe: |out: &Vec<Vec<f64>>| out.iter().flatten().copied().collect::<Vec<f64>>(),
 );
 
 // Consumer 5: omega surface. Well formed: a non-empty finite sample and
@@ -704,6 +752,54 @@ proptest! {
             prop_assert_eq!(out, Err(BrinsonError::NonFinite));
         } else {
             prop_assert!(out.is_ok(), "{out:?}");
+        }
+    }
+}
+
+// WS-D batch 3: the two new analytics functions, beyond the contract.
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(256))]
+
+    // Historical VaR is a quantile of the observed returns: it never
+    // extrapolates outside the sample support (NS-11 confinement).
+    #[test]
+    fn historical_var_stays_within_the_sample_support(
+        returns in prop::collection::vec(-1.0..1.0f64, 1..40),
+        confidence in 0.0..1.0f64,
+    ) {
+        let var = historical_var(&returns, confidence).expect("non-empty");
+        let min = returns.iter().copied().fold(f64::INFINITY, f64::min);
+        let max = returns.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        prop_assert!(var >= -max - 1e-12, "{var} below {}", -max);
+        prop_assert!(var <= -min + 1e-12, "{var} above {}", -min);
+    }
+
+    // A higher confidence selects a deeper tail: the loss is
+    // non-decreasing in the confidence.
+    #[test]
+    fn historical_var_is_non_decreasing_in_confidence(
+        returns in prop::collection::vec(-1.0..1.0f64, 1..40),
+        c1 in 0.0..1.0f64,
+        c2 in 0.0..1.0f64,
+    ) {
+        let (lo, hi) = if c1 <= c2 { (c1, c2) } else { (c2, c1) };
+        let v_lo = historical_var(&returns, lo).expect("non-empty");
+        let v_hi = historical_var(&returns, hi).expect("non-empty");
+        prop_assert!(v_hi >= v_lo - 1e-12, "{v_hi} < {v_lo} at {hi} vs {lo}");
+    }
+
+    // The heatmap is exactly the stack of the single-asset rows.
+    #[test]
+    fn rolling_heatmap_rows_match_single_asset_betas(
+        assets in prop::collection::vec(prop::collection::vec(-10.0..10.0f64, 0..30), 0..4),
+        benchmark in prop::collection::vec(-10.0..10.0f64, 0..30),
+        window in 0usize..12,
+    ) {
+        let refs: Vec<&[f64]> = assets.iter().map(Vec::as_slice).collect();
+        let heatmap = rolling_beta_heatmap(&refs, &benchmark, window);
+        prop_assert_eq!(heatmap.len(), assets.len());
+        for (row, asset) in heatmap.iter().zip(&assets) {
+            prop_assert_eq!(row, &rolling_beta(asset, &benchmark, window));
         }
     }
 }

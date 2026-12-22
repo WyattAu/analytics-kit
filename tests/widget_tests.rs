@@ -29,6 +29,10 @@ const TANGENCY_FIXTURE: &str = include_str!("fixtures/widget-tangency.json");
 const FRONTIER_WEIGHTS_FIXTURE: &str = include_str!("fixtures/widget-frontier-weights.json");
 const STRESS_SHOCKS_FIXTURE: &str = include_str!("fixtures/widget-stress-shocks.json");
 const MOMENTUM_SIGNAL_FIXTURE: &str = include_str!("fixtures/widget-momentum-signal.json");
+const STYLE_CELLS_FIXTURE: &str = include_str!("fixtures/widget-style-cells.json");
+const PROBIT_FIXTURE: &str = include_str!("fixtures/widget-probit.json");
+const HISTORICAL_VAR_FIXTURE: &str = include_str!("fixtures/widget-historical-var.json");
+const ROLLING_HEATMAP_FIXTURE: &str = include_str!("fixtures/widget-rolling-heatmap.json");
 
 fn drawdown_fixture() -> Fixture {
     Fixture::from_json_str(DRAWDOWN_FIXTURE).expect("widget fixture envelope")
@@ -305,6 +309,10 @@ fn widget_fixtures_are_harness_recorded() {
         FRONTIER_WEIGHTS_FIXTURE,
         STRESS_SHOCKS_FIXTURE,
         MOMENTUM_SIGNAL_FIXTURE,
+        STYLE_CELLS_FIXTURE,
+        PROBIT_FIXTURE,
+        HISTORICAL_VAR_FIXTURE,
+        ROLLING_HEATMAP_FIXTURE,
     ] {
         let raw: Value = serde_json::from_str(text).expect("fixture json");
         let data = &raw["data"];
@@ -359,13 +367,17 @@ fn registry_rejects_duplicate_names() {
             "frontier",
             "frontier-weights",
             "hhi",
+            "historical-var",
             "momentum",
             "momentum-signal",
             "omega",
             "overlap",
+            "probit",
             "rolling-beta",
+            "rolling-heatmap",
             "stress",
             "stress-shocks",
+            "style-cells",
             "stylebox",
             "tail-var",
             "tangency"
@@ -1162,6 +1174,26 @@ fn stress_shocks_widget_replays_golden_fixture_at_100_percent() {
 #[test]
 fn momentum_signal_widget_replays_golden_fixture_at_100_percent() {
     assert_widget_fixture_replays("momentum-signal", MOMENTUM_SIGNAL_FIXTURE, 8);
+}
+
+#[test]
+fn style_cells_widget_replays_golden_fixture_at_100_percent() {
+    assert_widget_fixture_replays("style-cells", STYLE_CELLS_FIXTURE, 4);
+}
+
+#[test]
+fn probit_widget_replays_golden_fixture_at_100_percent() {
+    assert_widget_fixture_replays("probit", PROBIT_FIXTURE, 4);
+}
+
+#[test]
+fn historical_var_widget_replays_golden_fixture_at_100_percent() {
+    assert_widget_fixture_replays("historical-var", HISTORICAL_VAR_FIXTURE, 7);
+}
+
+#[test]
+fn rolling_heatmap_widget_replays_golden_fixture_at_100_percent() {
+    assert_widget_fixture_replays("rolling-heatmap", ROLLING_HEATMAP_FIXTURE, 5);
 }
 
 #[test]

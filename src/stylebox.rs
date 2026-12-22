@@ -359,10 +359,10 @@ pub fn stylebox_from_loadings(loadings: &[f64]) -> Result<StyleBox, StyleBoxErro
 /// Relative placement by terciles: the breakpoints are the order
 /// statistics `sorted[n/3]` and `sorted[2n/3]` (`lo`, `hi`), and an entry
 /// is `0` if `<= lo`, `2` if `>= hi`, else `1`. Ties take the outer
-/// bucket, and the low branch is tested first: when `lo == hi` (n <= 2 or
-/// all values equal) every entry lands in bucket 0. The classification is
-/// permutation-equivariant: permuting the set permutes the cells and
-/// changes no cell.
+/// bucket, and the low branch is tested first: when `lo == hi` (a single
+/// entry or all values equal) every entry lands in bucket 0. The
+/// classification is permutation-equivariant: permuting the set
+/// permutes the cells and changes no cell.
 ///
 /// An empty set has no cells (`Ok(vec![])`).
 ///

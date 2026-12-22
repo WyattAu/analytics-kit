@@ -1,5 +1,6 @@
 //! Tail-risk analytics (A-05): Cornish-Fisher expansion VaR and expected
-//! shortfall, and the inverse standard-normal quantile (Acklam).
+//! shortfall, historical (empirical) VaR, and the inverse standard-normal
+//! quantile (Acklam).
 //!
 //! ## Cornish-Fisher VaR
 //!
@@ -300,6 +301,57 @@ pub fn cornish_fisher_var(returns: &[f64], confidence: f64) -> VarResult<Cornish
     })
 }
 
+/// Historical (empirical) VaR at `confidence`: the loss at the sample
+/// quantile of the observed returns.
+///
+/// With `alpha = 1 - confidence`, the quantile is the linear
+/// interpolation of the order statistics at rank `alpha * (n - 1)`
+/// (the numpy default `linear` method), and `VaR = -quantile`: positive
+/// = loss, the same convention as [`cornish_fisher_var`]. No moment is
+/// estimated; the estimate is exactly one order statistic or one
+/// interpolation between two neighbours.
+///
+/// ## Edge policy (zero-denominator resilience)
+///
+/// - empty series: [`VarError::Empty`].
+/// - `confidence` outside `(0, 1)`: not clamped (NS-11), but the rank is
+///   confined to the sample support `[0, n - 1]`: the estimate never
+///   extrapolates beyond an observed return, so `confidence >= 1`
+///   returns the negative of the minimum return and `confidence <= 0`
+///   the negative of the maximum. A NaN confidence yields a NaN
+///   estimate for `n >= 2`; with a single observation the rank is
+///   identically 0 and the estimate is that observation's negation.
+///
+/// ## NaN policy (NS-23)
+///
+/// Non-finite observations are the caller's boundary responsibility:
+/// they are not replaced. The sort is [`f64::total_cmp`] (IEEE 754
+/// totalOrder), so the ordering is deterministic over every bit
+/// pattern, and a NaN order statistic propagates into the estimate.
+///
+/// # Errors
+/// Returns [`VarError::Empty`] for an empty series.
+pub fn historical_var(returns: &[f64], confidence: f64) -> VarResult<f64> {
+    if returns.is_empty() {
+        return Err(VarError::Empty);
+    }
+    let mut sorted = returns.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let max_rank = (sorted.len() - 1) as f64;
+    let rank = ((1.0 - confidence) * max_rank).clamp(0.0, max_rank);
+    // The rank is clamped non-negative, so truncation is the floor
+    // (core has no `f64::floor`; a NaN rank truncates to 0 with a NaN
+    // fraction, which propagates as documented).
+    let index = rank as usize;
+    let frac = rank - index as f64;
+    let quantile = if index + 1 < sorted.len() {
+        sorted[index] + frac * (sorted[index + 1] - sorted[index])
+    } else {
+        sorted[index]
+    };
+    Ok(-quantile)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -359,5 +411,30 @@ mod tests {
                 out.z
             );
         }
+    }
+
+    #[test]
+    fn historical_var_interpolates_order_statistics() {
+        // n = 5: rank at 95% is 0.05 * 4 = 0.2, between -0.02 and -0.01.
+        let var = historical_var(&[-0.02, 0.01, 0.03, -0.01, 0.005], 0.95).expect("non-empty");
+        assert!((var - 0.018).abs() < 1e-15, "{var}");
+    }
+
+    #[test]
+    fn historical_var_edges() {
+        assert_eq!(historical_var(&[], 0.95), Err(VarError::Empty));
+        // A single observation is its own negation for every confidence.
+        assert_eq!(historical_var(&[0.01], 0.95), Ok(-0.01));
+        // Outside (0, 1) the rank is confined to the sample support.
+        assert_eq!(historical_var(&[-0.02, 0.03], 0.0), Ok(-0.03));
+        assert_eq!(historical_var(&[-0.02, 0.03], 1.0), Ok(0.02));
+        // A NaN confidence propagates for n >= 2.
+        assert!(historical_var(&[-0.02, 0.03], f64::NAN)
+            .expect("non-empty")
+            .is_nan());
+        // A NaN order statistic propagates (total_cmp sorts it last).
+        assert!(historical_var(&[0.01, f64::NAN], 0.5)
+            .expect("non-empty")
+            .is_nan());
     }
 }

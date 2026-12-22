@@ -18,9 +18,13 @@
 //! [`crate::overlap`]), [`TangencyWidget`] (wraps
 //! [`crate::frontier::tangency_portfolio`]), [`FrontierWeightsWidget`]
 //! (wraps [`crate::frontier::frontier`]), [`StressShocksWidget`] (wraps
-//! [`crate::stress::replay_shocks`]), and [`MomentumSignalWidget`]
+//! [`crate::stress::replay_shocks`]), [`MomentumSignalWidget`]
 //! (wraps [`crate::momentum::relative_strength`] with
-//! [`crate::momentum::momentum_signal`]).
+//! [`crate::momentum::momentum_signal`]), [`StyleCellsWidget`] (wraps
+//! [`crate::stylebox::style_cells`]), [`ProbitWidget`] (wraps
+//! [`crate::tail::probit`]), [`HistoricalVarWidget`] (wraps
+//! [`crate::tail::historical_var`]), and [`RollingHeatmapWidget`] (wraps
+//! [`crate::rolling::rolling_beta_heatmap`]).
 //!
 //! ## Serialization contract
 //!
@@ -91,6 +95,18 @@ pub const STRESS_SHOCKS_WIDGET: &str = "stress-shocks";
 
 /// Stable name of the momentum-signal widget.
 pub const MOMENTUM_SIGNAL_WIDGET: &str = "momentum-signal";
+
+/// Stable name of the relative style-cells widget.
+pub const STYLE_CELLS_WIDGET: &str = "style-cells";
+
+/// Stable name of the inverse-normal (probit) widget.
+pub const PROBIT_WIDGET: &str = "probit";
+
+/// Stable name of the historical-VaR widget.
+pub const HISTORICAL_VAR_WIDGET: &str = "historical-var";
+
+/// Stable name of the per-asset rolling-beta heatmap widget.
+pub const ROLLING_HEATMAP_WIDGET: &str = "rolling-heatmap";
 
 /// DOJ band: HHI below 1500 (on the 0-10,000 scale).
 pub const DOJ_UNCONCENTRATED: &str = "unconcentrated";
@@ -263,6 +279,10 @@ impl WidgetRegistry {
         let _ = registry.register(Box::new(FrontierWeightsWidget));
         let _ = registry.register(Box::new(StressShocksWidget));
         let _ = registry.register(Box::new(MomentumSignalWidget));
+        let _ = registry.register(Box::new(StyleCellsWidget));
+        let _ = registry.register(Box::new(ProbitWidget));
+        let _ = registry.register(Box::new(HistoricalVarWidget));
+        let _ = registry.register(Box::new(RollingHeatmapWidget));
         registry
     }
 
@@ -1378,6 +1398,180 @@ impl Widget for MomentumSignalWidget {
             Value::Array(series.into_iter().map(json_number).collect()),
         );
         output.insert("signal".to_string(), json_number(signal));
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// The relative style-cells widget (A-07 surface): wraps
+/// [`crate::stylebox::style_cells`].
+///
+/// Input: `{"loadings": [[size, value], ...]}`, one `(SMB beta, HML
+/// beta)` pair per fund. The [`StyleBoxWidget`] places one portfolio
+/// against a fixed threshold; this widget places a whole fund set by
+/// terciles of its own loadings.
+///
+/// Output: `{"cells": [[size, value], ...], "names": [string, ...]}`,
+/// aligned with the input order; `names` is the 3x3 display label of
+/// each cell ([`crate::stylebox::cell_name`]).
+///
+/// Edge policy follows the stylebox module: an empty set is an empty
+/// result (no cells); a non-finite loading is rejected at the boundary
+/// (NS-23) as malformed input, never sorted into a bucket; ties take
+/// the outer bucket and the low branch is tested first, so all-equal
+/// loadings place every entry in bucket 0.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct StyleCellsWidget;
+
+impl Widget for StyleCellsWidget {
+    fn name(&self) -> &'static str {
+        STYLE_CELLS_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let loadings = input
+            .get("loadings")
+            .ok_or_else(|| WidgetError::MalformedInput("missing `loadings`".to_string()))?;
+        let loadings: Vec<(f64, f64)> =
+            serde_json::from_value(loadings.clone()).map_err(|err| {
+                WidgetError::MalformedInput(format!(
+                    "`loadings` must be an array of [size, value] pairs: {err}"
+                ))
+            })?;
+        let cells = crate::stylebox::style_cells(&loadings)
+            .map_err(|err| WidgetError::MalformedInput(format!("invalid loadings: {err}")))?;
+        let mut names = Vec::with_capacity(cells.len());
+        let mut rows = Vec::with_capacity(cells.len());
+        for (size, value) in cells {
+            names.push(Value::from(crate::stylebox::cell_name(size, value)));
+            rows.push(Value::Array(vec![
+                Value::from(size as u64),
+                Value::from(value as u64),
+            ]));
+        }
+        let mut output = Map::new();
+        output.insert("cells".to_string(), Value::Array(rows));
+        output.insert("names".to_string(), Value::Array(names));
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// The inverse-normal (probit) widget: wraps [`crate::tail::probit`].
+///
+/// Input: `{"p": [number, ...]}`, probabilities.
+/// Output: `{"z": [number | null, ...]}`, the standard-normal quantile
+/// of each probability, aligned with the input.
+///
+/// Edge policy follows the tail module: `p <= 0` maps to negative
+/// infinity and `p >= 1` to positive infinity (the quantile is
+/// unbounded at the boundary, NS-11: the input is not clamped into
+/// `(0, 1)`); a NaN `p` is NaN. JSON cannot carry a non-finite number,
+/// so those entries are emitted as `null` (NS-23), never a finite
+/// substitute.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct ProbitWidget;
+
+impl Widget for ProbitWidget {
+    fn name(&self) -> &'static str {
+        PROBIT_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let probabilities = f64_array(input, "p")?;
+        let z: Vec<Value> = probabilities
+            .into_iter()
+            .map(|p| json_number(crate::tail::probit(p)))
+            .collect();
+        let mut output = Map::new();
+        output.insert("z".to_string(), Value::Array(z));
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// The historical-VaR widget (A-05 surface): wraps
+/// [`crate::tail::historical_var`].
+///
+/// Input: `{"returns": [number, ...], "confidence": number}`.
+/// Output: `{"var": number | null}`, the empirical loss quantile
+/// (positive = loss, the crate convention). The [`TailVarWidget`]
+/// estimates the same quantity from fitted moments; this widget takes it
+/// directly from the observed order statistics.
+///
+/// Edge policy follows the tail module: an empty series is malformed
+/// input (the module's `VarError::Empty`); `confidence` is not clamped
+/// (NS-11), but the rank is confined to the sample support, so a value
+/// outside `(0, 1)` returns an observed extreme rather than an
+/// extrapolation; a NaN confidence propagates (for `n >= 2`). A
+/// non-finite observation or estimate is emitted as `null` (NS-23),
+/// never a finite substitute.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct HistoricalVarWidget;
+
+impl Widget for HistoricalVarWidget {
+    fn name(&self) -> &'static str {
+        HISTORICAL_VAR_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let returns = f64_array(input, "returns")?;
+        let confidence = input
+            .get("confidence")
+            .and_then(Value::as_f64)
+            .ok_or_else(|| {
+                WidgetError::MalformedInput("missing or non-numeric `confidence`".to_string())
+            })?;
+        let var = crate::tail::historical_var(&returns, confidence).map_err(|err| {
+            WidgetError::MalformedInput(format!("historical VaR failed: {err:?}"))
+        })?;
+        let mut output = Map::new();
+        output.insert("var".to_string(), json_number(var));
+        Ok(WidgetOutput::new(Value::Object(output)))
+    }
+}
+
+/// The per-asset rolling-beta heatmap widget (A-04 surface): wraps
+/// [`crate::rolling::rolling_beta_heatmap`].
+///
+/// Input: `{"assets": [[number, ...], ...], "benchmark": [number, ...],
+/// "window": integer}`, one return series per asset.
+/// Output: `{"beta": [[number | null, ...], ...]}`, one row per asset in
+/// input order and one column per full window. The [`RollingBetaWidget`]
+/// is one asset against the benchmark; this widget stacks the whole
+/// universe into the heatmap rows.
+///
+/// Edge policy follows the rolling module: `window` 0, 1, or longer
+/// than the common prefix yields empty rows; unequal series lengths use
+/// the common prefix; a constant benchmark window yields `0.0` (L-1).
+/// An empty asset list is an empty matrix. A non-finite estimate is
+/// emitted as `null` (NS-23), never a finite substitute.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct RollingHeatmapWidget;
+
+impl Widget for RollingHeatmapWidget {
+    fn name(&self) -> &'static str {
+        ROLLING_HEATMAP_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let assets: Vec<Vec<f64>> = input
+            .get("assets")
+            .ok_or_else(|| WidgetError::MalformedInput("missing `assets`".to_string()))
+            .and_then(|value| {
+                serde_json::from_value(value.clone()).map_err(|err| {
+                    WidgetError::MalformedInput(format!(
+                        "`assets` must be an array of number arrays: {err}"
+                    ))
+                })
+            })?;
+        let benchmark = f64_array(input, "benchmark")?;
+        let window = usize_field(input, "window")?;
+        let refs: Vec<&[f64]> = assets.iter().map(Vec::as_slice).collect();
+        let heatmap = crate::rolling::rolling_beta_heatmap(&refs, &benchmark, window);
+        let rows: Vec<Value> = heatmap
+            .into_iter()
+            .map(|row| Value::Array(row.into_iter().map(json_number).collect()))
+            .collect();
+        let mut output = Map::new();
+        output.insert("beta".to_string(), Value::Array(rows));
         Ok(WidgetOutput::new(Value::Object(output)))
     }
 }

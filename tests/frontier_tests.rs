@@ -124,9 +124,14 @@ proptest! {
         ) {
             (Ok(w), Ok(wp)) => {
                 for (i, &o) in order.iter().enumerate() {
+                    // NS-20 combined form: the near-singular tangency
+                    // direction is normalized by a tiny sum, so a weight
+                    // can be O(1e4) and absolute-only slack would be
+                    // below the solver's rounding.
+                    let tol = PROP_ATOL + PROP_RTOL * w[o].abs();
                     prop_assert!(
-                        (wp[i] - w[o]).abs() <= PROP_ATOL,
-                        "permuted weight {i} differs"
+                        (wp[i] - w[o]).abs() <= tol,
+                        "permuted weight {i} differs: {} vs {}", wp[i], w[o]
                     );
                 }
             }

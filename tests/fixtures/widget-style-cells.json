@@ -1,0 +1,175 @@
+{
+ "fmt": "estate.data",
+ "ver": 1,
+ "kind": "quant.fixture.v1",
+ "data": {
+  "name": "widget-style-cells",
+  "reference": {
+   "implementation": "python-reference",
+   "version": "1"
+  },
+  "tolerance": {
+   "atol": 0.0,
+   "rtol": 0.0
+  },
+  "cases": [
+   {
+    "name": "four-funds",
+    "input": {
+     "loadings": [
+      [
+       0.5,
+       0.4
+      ],
+      [
+       -0.3,
+       0.2
+      ],
+      [
+       0.1,
+       -0.5
+      ],
+      [
+       0.8,
+       0.9
+      ]
+     ]
+    },
+    "expected": {
+     "cells": [
+      [
+       2,
+       2
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       2,
+       2
+      ]
+     ],
+     "names": [
+      "growth-large",
+      "value-small",
+      "value-small",
+      "growth-large"
+     ]
+    }
+   },
+   {
+    "name": "six-funds",
+    "input": {
+     "loadings": [
+      [
+       0.2,
+       0.1
+      ],
+      [
+       0.4,
+       -0.2
+      ],
+      [
+       -0.1,
+       0.3
+      ],
+      [
+       -0.5,
+       -0.4
+      ],
+      [
+       0.0,
+       0.0
+      ],
+      [
+       0.3,
+       0.2
+      ]
+     ]
+    },
+    "expected": {
+     "cells": [
+      [
+       1,
+       1
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       0,
+       2
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       2,
+       2
+      ]
+     ],
+     "names": [
+      "blend-mid",
+      "value-large",
+      "growth-small",
+      "value-small",
+      "value-small",
+      "growth-large"
+     ]
+    }
+   },
+   {
+    "name": "empty-set",
+    "input": {
+     "loadings": []
+    },
+    "expected": {
+     "cells": [],
+     "names": []
+    }
+   },
+   {
+    "name": "all-equal",
+    "input": {
+     "loadings": [
+      [
+       1.0,
+       1.0
+      ],
+      [
+       1.0,
+       1.0
+      ]
+     ]
+    },
+    "expected": {
+     "cells": [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     "names": [
+      "value-small",
+      "value-small"
+     ]
+    }
+   }
+  ]
+ }
+}
