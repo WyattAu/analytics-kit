@@ -1,7 +1,7 @@
 //! Tail-risk benchmarks (A-05): Cornish-Fisher VaR and ES at 1k and 10k
 //! observations, 95% confidence.
 
-use analytics_kit::tail::cornish_fisher_var;
+use analytics_kit::tail::{cornish_fisher_var, historical_var};
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 
 /// Deterministic synthetic returns with skew and fat tails (no RNG
@@ -25,6 +25,11 @@ fn bench_tail(c: &mut Criterion) {
             BenchmarkId::new("cornish_fisher_var_95", n),
             &series,
             |b, series| b.iter(|| cornish_fisher_var(black_box(series), black_box(0.95))),
+        );
+        group.bench_with_input(
+            BenchmarkId::new("historical_var_95", n),
+            &series,
+            |b, series| b.iter(|| historical_var(black_box(series), black_box(0.95))),
         );
     }
     group.finish();

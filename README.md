@@ -32,7 +32,12 @@ attribution (four aligned weight and return arrays in, allocation /
 selection / interaction out), the efficient frontier (`{"mu",
 "cov", "n_points"}` in, `[risk, return]` points out), the tangency
 portfolio, frontier weights at target returns, raw-shock stress replay,
-holdings overlap matrices, and the momentum signal series - each with a
+holdings overlap matrices, the momentum signal series, relative style
+cells (`{"loadings": [[size, value], ...]}` in, tercile cells / labels
+out), the probit surface (`{"p": [...]}` in, normal quantiles out),
+historical VaR (`{"returns", "confidence"}` in, the empirical loss
+quantile out), and the per-asset rolling-beta heatmap (`{"assets",
+"benchmark", "window"}` in, one beta row per asset out) - each with a
 recorded golden fixture replayed at 100% conformance.
 
 `#![no_std]` + `alloc` core. Returns/ratios are f64 (documented

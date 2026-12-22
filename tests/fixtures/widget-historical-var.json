@@ -1,0 +1,125 @@
+{
+ "fmt": "estate.data",
+ "ver": 1,
+ "kind": "quant.fixture.v1",
+ "data": {
+  "name": "widget-historical-var",
+  "reference": {
+   "implementation": "python-reference",
+   "version": "1"
+  },
+  "tolerance": {
+   "atol": 0.0,
+   "rtol": 1e-12
+  },
+  "cases": [
+   {
+    "name": "mixed-95",
+    "input": {
+     "returns": [
+      -0.02,
+      0.01,
+      0.03,
+      -0.01,
+      0.005
+     ],
+     "confidence": 0.95
+    },
+    "expected": {
+     "var": 0.018
+    }
+   },
+   {
+    "name": "mixed-median",
+    "input": {
+     "returns": [
+      -0.02,
+      0.01,
+      0.03,
+      -0.01,
+      0.005
+     ],
+     "confidence": 0.5
+    },
+    "expected": {
+     "var": -0.005
+    }
+   },
+   {
+    "name": "seven-99",
+    "input": {
+     "returns": [
+      -0.05,
+      -0.03,
+      -0.01,
+      0.0,
+      0.01,
+      0.02,
+      0.04
+     ],
+     "confidence": 0.99
+    },
+    "expected": {
+     "var": 0.0488
+    }
+   },
+   {
+    "name": "single-observation",
+    "input": {
+     "returns": [
+      0.01
+     ],
+     "confidence": 0.95
+    },
+    "expected": {
+     "var": -0.01
+    }
+   },
+   {
+    "name": "two-observations",
+    "input": {
+     "returns": [
+      -0.1,
+      0.1
+     ],
+     "confidence": 0.95
+    },
+    "expected": {
+     "var": 0.09
+    }
+   },
+   {
+    "name": "confidence-zero-clamps-to-max",
+    "input": {
+     "returns": [
+      0.02,
+      -0.02,
+      0.0,
+      0.01,
+      -0.01
+     ],
+     "confidence": 0.0
+    },
+    "expected": {
+     "var": -0.02
+    }
+   },
+   {
+    "name": "confidence-one-clamps-to-min",
+    "input": {
+     "returns": [
+      0.02,
+      -0.02,
+      0.0,
+      0.01,
+      -0.01
+     ],
+     "confidence": 1.0
+    },
+    "expected": {
+     "var": 0.02
+    }
+   }
+  ]
+ }
+}
