@@ -40,6 +40,14 @@ quantile out), and the per-asset rolling-beta heatmap (`{"assets",
 "benchmark", "window"}` in, one beta row per asset out) - each with a
 recorded golden fixture replayed at 100% conformance.
 
+The `json` feature also exposes `study`, the WS-G research pipeline:
+given an aligned daily close panel it computes the deterministic numbers
+behind a study bundle (equal-weight portfolio drawdown, per-ETF drawdown
+distribution, cross-sectional HHI, rolling market beta, historical VaR,
+Fama-French regression) and compares result trees under the numeric
+standard's tolerance. The first study, with its `quant.study.v1`
+manifest and reproducibility test, lives in `docs/studies/`.
+
 `#![no_std]` + `alloc` core. Returns/ratios are f64 (documented
 tolerance); weights are basis points in i64 (integer, exact) per the
 estate numeric standard.
