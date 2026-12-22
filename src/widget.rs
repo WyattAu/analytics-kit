@@ -240,6 +240,7 @@ impl WidgetRegistry {
         let _ = registry.register(Box::new(StressWidget));
         let _ = registry.register(Box::new(AttributionWidget));
         let _ = registry.register(Box::new(FrontierWidget));
+        let _ = registry.register(Box::new(OverlapWidget));
         registry
     }
 
@@ -1077,5 +1078,74 @@ pub fn canonical(value: &Value) -> Value {
         }
         Value::Array(items) => Value::Array(items.iter().map(canonical).collect()),
         other => other.clone(),
+    }
+}
+
+const OVERLAP_WIDGET: &str = "overlap";
+
+/// Serialize a square matrix as rows of JSON numbers.
+fn matrix_rows(matrix: &crate::overlap::Matrix) -> Vec<Value> {
+    matrix
+        .as_slice()
+        .iter()
+        .map(|row| Value::Array(row.iter().map(|&v| json_number(v)).collect()))
+        .collect()
+}
+
+/// The holdings-overlap widget (A-11 surface): wraps
+/// [`crate::overlap::overlap_matrix`] and
+/// [`crate::overlap::jaccard_matrix`].
+///
+/// Input: `{"portfolios": [{"name": string, "holdings": {ticker:
+/// number}}, ...]}`. `name` is optional metadata and does not affect
+/// the output; matrix rows align with the input order. Weights are any
+/// consistent non-negative unit (fractions or percent); each portfolio
+/// is normalized before the weighted score.
+///
+/// Output: `{"jaccard": [[number, ...], ...], "weighted": [[number,
+/// ...], ...]}`, symmetric matrices with an exact unit diagonal and
+/// entries in `[0, 1]`.
+///
+/// Edge policy: every portfolio must hold at least one ticker with
+/// finite non-negative weights summing to a positive total; any
+/// violation surfaces as [`WidgetError::MalformedInput`] with the
+/// typed overlap error in the message. An empty `portfolios` list is
+/// defined and yields two empty matrices. JSON cannot carry non-finite
+/// weights (NS-23): a `null`, boolean, or string entry is malformed
+/// input.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct OverlapWidget;
+
+impl Widget for OverlapWidget {
+    fn name(&self) -> &'static str {
+        OVERLAP_WIDGET
+    }
+
+    fn compute(&self, input: &WidgetInput) -> Result<WidgetOutput, WidgetError> {
+        let entries = input
+            .get("portfolios")
+            .and_then(Value::as_array)
+            .ok_or_else(|| WidgetError::MalformedInput("missing `portfolios` array".to_string()))?;
+        let mut portfolios = Vec::with_capacity(entries.len());
+        for entry in entries {
+            let holdings = entry
+                .get("holdings")
+                .ok_or_else(|| WidgetError::MalformedInput("missing `holdings`".to_string()))?;
+            let holdings: crate::overlap::Holdings = serde_json::from_value(holdings.clone())
+                .map_err(|err| {
+                    WidgetError::MalformedInput(format!(
+                        "`holdings` must be an object of numbers: {err}"
+                    ))
+                })?;
+            portfolios.push(holdings);
+        }
+        let weighted = crate::overlap::overlap_matrix(&portfolios)
+            .map_err(|err| WidgetError::MalformedInput(format!("overlap failed: {err}")))?;
+        let jaccard = crate::overlap::jaccard_matrix(&portfolios)
+            .map_err(|err| WidgetError::MalformedInput(format!("overlap failed: {err}")))?;
+        let mut output = Map::new();
+        output.insert("jaccard".to_string(), Value::Array(matrix_rows(&jaccard)));
+        output.insert("weighted".to_string(), Value::Array(matrix_rows(&weighted)));
+        Ok(WidgetOutput::new(Value::Object(output)))
     }
 }

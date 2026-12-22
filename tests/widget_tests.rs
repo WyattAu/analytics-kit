@@ -24,6 +24,7 @@ const STYLEBOX_FIXTURE: &str = include_str!("fixtures/widget-stylebox.json");
 const STRESS_FIXTURE: &str = include_str!("fixtures/widget-stress.json");
 const ATTRIBUTION_FIXTURE: &str = include_str!("fixtures/widget-attribution.json");
 const FRONTIER_FIXTURE: &str = include_str!("fixtures/widget-frontier.json");
+const OVERLAP_FIXTURE: &str = include_str!("fixtures/widget-overlap.json");
 
 fn drawdown_fixture() -> Fixture {
     Fixture::from_json_str(DRAWDOWN_FIXTURE).expect("widget fixture envelope")
@@ -350,6 +351,7 @@ fn registry_rejects_duplicate_names() {
             "hhi",
             "momentum",
             "omega",
+            "overlap",
             "rolling-beta",
             "stress",
             "stylebox",
@@ -1036,4 +1038,73 @@ fn frontier_widget_n_points_zero_is_empty() {
         )
         .expect("defined");
     assert_eq!(output.as_value()["points"], json!([]));
+}
+
+#[test]
+fn overlap_widget_replays_golden_fixture_at_100_percent() {
+    let fixture = Fixture::from_json_str(OVERLAP_FIXTURE).expect("overlap fixture envelope");
+    let registry = builtin_registry();
+    let report = fixture
+        .replay(|input| {
+            registry
+                .compute("overlap", &WidgetInput::new(input.clone()))
+                .map(WidgetOutput::into_value)
+        })
+        .expect("replay");
+    assert!(
+        report.is_fully_conformant(),
+        "{report}: {:#?}",
+        report.mismatches()
+    );
+    assert_eq!(report.conformance_pct(), 100.0, "{report}");
+    assert_eq!(report.cases(), 5);
+    assert!(report.comparisons() > 0);
+}
+
+#[test]
+fn overlap_widget_replays_and_rejects_malformed_input() {
+    let registry = builtin_registry();
+    for input in [
+        json!({}),
+        json!({"portfolios": "nope"}),
+        json!({"portfolios": [{"name": "a"}]}),
+        json!({"portfolios": [{"holdings": "nope"}]}),
+        json!({"portfolios": [{"holdings": {"AAPL": null}}]}),
+        json!({"portfolios": [{"holdings": {"AAPL": true}}]}),
+        json!({"portfolios": [{"holdings": {"AAPL": -0.1}}]}),
+        json!({"portfolios": [{"holdings": {}}]}),
+    ] {
+        let err = registry
+            .compute("overlap", &WidgetInput::new(input))
+            .expect_err("malformed");
+        assert!(
+            matches!(err, WidgetError::MalformedInput(_)),
+            "unexpected: {err}"
+        );
+    }
+    // an empty portfolios list is defined: two empty matrices
+    let output = registry
+        .compute("overlap", &WidgetInput::new(json!({"portfolios": []})))
+        .expect("defined");
+    assert_eq!(output.as_value()["jaccard"], json!([]));
+    assert_eq!(output.as_value()["weighted"], json!([]));
+    // the diagonal is exactly 1.0 and rows align with the input order
+    let output = registry
+        .compute(
+            "overlap",
+            &WidgetInput::new(json!({
+                "portfolios": [
+                    {"name": "a", "holdings": {"AAPL": 0.6, "MSFT": 0.4}},
+                    {"name": "b", "holdings": {"AAPL": 0.3, "TSLA": 0.7}}
+                ]
+            })),
+        )
+        .expect("defined");
+    let value = output.as_value();
+    let weighted = value["weighted"].as_array().expect("rows");
+    assert_eq!(weighted.len(), 2);
+    assert_eq!(weighted[0][0], json!(1.0));
+    assert_eq!(weighted[1][1], json!(1.0));
+    assert_eq!(weighted[0][1], value["weighted"][1][0]);
+    assert_eq!(value["jaccard"][0][1], json!(1.0 / 3.0));
 }
