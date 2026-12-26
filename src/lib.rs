@@ -139,6 +139,12 @@ pub mod fixtures;
 #[cfg(feature = "json")]
 pub mod widget;
 
+/// Research study pipeline (WS-G): the deterministic numbers behind a
+/// study bundle, computed identically by the study runner and its
+/// reproducibility test. Requires the `json` feature.
+#[cfg(feature = "json")]
+pub mod study;
+
 // Threshold-based analytics are re-exported at the crate root for the
 // documented paths: the omega surface (A-06) and the normal quantile.
 pub use omega::{omega, omega_surface};

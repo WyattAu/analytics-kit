@@ -23,7 +23,11 @@ serde_json = { version = "1", features = ["std", "float_roundtrip"], optional = 
 
 [dev-dependencies]
 serde_json = "1"
+sha2 = "0.10"
 conformance-kit = { git = "https://github.com/WyattAu/conformance-kit", features = ["json"] }
+# The study runner reads the real tapes through the tape format's owner
+# (dogfood): the fixture subset is exported with tape-kit's own codec.
+tape-kit = { git = "https://github.com/WyattAu/tape-kit", features = ["json"] }
 
 # wasm32 test binaries cannot link native-only dev-deps: criterion pulls
 # wait-timeout, which has no wasm backend. Host-only, like the tests that
@@ -70,3 +74,6 @@ harness = false
 
 [package.metadata.docs.rs]
 all-features = true
+
+[profile.test]
+overflow-checks = true

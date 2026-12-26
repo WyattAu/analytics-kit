@@ -1,0 +1,403 @@
+{
+  "data": {
+    "article": "docs/studies/0001-etf-universe-drawdown-concentration.md",
+    "dataset": {
+      "factors": {
+        "file": "factors/ff-daily.json",
+        "kind": "quant.factors.v1",
+        "sha256": "3b2f8e05bd39c728fc17e58e7bae7e9dc56aef1a22bc8ff5588f2dc6175feb7c"
+      },
+      "root": "/fast/quant-data",
+      "universe": {
+        "files": 85,
+        "kind": "quant.tape.v1",
+        "panel_sha256": "4dfdfeffe45b094d4869b9fa28426b245883adf7c1ea7b5553f2d77d95256f49",
+        "pattern": "tapes/*-1d.json",
+        "sha256": {
+          "AGG-1d.json": "15693cdd5fc416f977ce0bed6ed2050bf7563467929d079c98bc216207a0fcad",
+          "ARKK-1d.json": "2a7dde6d59ced96bc406d45a86ed74b6c8b57e4036b15834a8374364f37395b4",
+          "BND-1d.json": "e892fbefb11d5f868b8f70cb738413cf7089486c2fe6193f3cca503e07564b91",
+          "BNDX-1d.json": "687d83110899cda0552e2ad44c4deb5b57e29a5f93410daea47a8274485e52d7",
+          "DGRW-1d.json": "4f35fdf0417753d0b9132c24ab8044e885c53c582a6914c0a420cbb0eb4e3183",
+          "DIA-1d.json": "6bf74fa7c1feea45efc7613ef16eb572a86b8246737e4391988cee336452c87b",
+          "EEM-1d.json": "0ca6d6d2d0de8651b19a266bfb9155fc947b9adeef06a32da786f4eef9fc12f9",
+          "EFA-1d.json": "41e852ccab68c1c402f01a1cf73cf5ea417fb73e6293373e3adc0aa6274c9dec",
+          "EFG-1d.json": "c7859e86f64df63a3c6ba9d08f3c36e8f0c0badf2bfd28357bf4b42182b729bc",
+          "EFV-1d.json": "8b9ac927c2459b39399d066fc1fd0faa6648313c93207700701bdc2d4d420d2d",
+          "EIRL-1d.json": "298b6cd035db2b9f6bce578858c655d3f96a6f8ec46f4db39bd472fbe4aa5297",
+          "EIS-1d.json": "9dae61a8085598bf48c04e2acab67d7f4931d96e038dc95c98c9b10ef26a6c8f",
+          "ENZL-1d.json": "a544ea456402c3df48aedd5da55eea93c15463e5fbe145bf5fcc14b14a311336",
+          "EPOL-1d.json": "97bb9326b4750b4e3fb2ec4fb1fa1c89b07d5ec407b1ea2d229129630474d739",
+          "EPU-1d.json": "a6f42d768b41f03016f0b289fcf8856d00628471c4c4ba500200803a9941cd52",
+          "EWJ-1d.json": "29d67aa14fc5ed9d0d2dd171d9537b0c260dda3c819deb1011f8f9a089d78ea9",
+          "EWM-1d.json": "06347ebb6157585faff08e9e751cae779835243245885f07b415d1c981bea7c7",
+          "EWN-1d.json": "3fa11f909edaaf40be2c80bb03126a84907966d0b616187cc9dbc53dd79d7e74",
+          "EWO-1d.json": "61667c7f4f51d517cfe617f315254643bbee54082fb176d1b94d97e1d129bcfa",
+          "EWP-1d.json": "1efdda0e18819456fb6c8e832147faa69c4ac51ef9d96f75ffbc3d02178b1c77",
+          "EWT-1d.json": "3a8a808d250069a3b03c88d3ccfd0ca4225e0b3fa69d41432a17816301e0cd23",
+          "EWW-1d.json": "7af03b2096198f0a2c42daf2c830b9d5b83d33fb403091b1b26582560a5dbfe0",
+          "EWY-1d.json": "847f477f70442e30ef04ae5c81b2429e6030a40caf62205fa773f0d27cb4da49",
+          "EWZ-1d.json": "572efcef908346f21a509e7fd9cf3f773c5c3f3296ea71a1c24d44a78f86e753",
+          "EZA-1d.json": "9705da95266b87b4a9dbb2a128eee87a8c1d1eb4fc0378d12275ef57a5e317de",
+          "GLD-1d.json": "57699f130630bf84876dab178e1665329b8784f785818e7a132f5b42a9b3c57e",
+          "HDV-1d.json": "495ea998db28e908b20816e7c886fb2b05bc1b0916cb9c1df99e6fa1773a199d",
+          "HYG-1d.json": "fe593fad73e2aa899e3fdb08aa105abf72c11b4698dc954ef0f9b7cd7518b6d3",
+          "IAU-1d.json": "b2df2f1cf45d89330fe777341b3c62113d4da61b77a229e3bb258a0cb49789d2",
+          "IBB-1d.json": "5a65fb7a7064c4eac3a739d67eed4eb167da1b1c1535b82ca31ec945d02603fd",
+          "IEF-1d.json": "102f0f18714ea42e7d39fe88982a907a8550912668ee2d32dbc1c25e3a39484c",
+          "ILF-1d.json": "9447d5fd60c9feb122bb7140b1baf7e9b7e97e836a7abc3c164a6ebc50e6822c",
+          "INDA-1d.json": "e3b3942a5c68cd42a6cb69cebafbc62eb2a4cbb8ba49b959d6e89ce27f650d6d",
+          "IVV-1d.json": "ee9f102f0c1860007697faafea9e434a27d501fa9a2e6cee222ab29aad08e162",
+          "IWB-1d.json": "bccd13912ba54941216507b3e0faf38acead52682877e52016e0733efea076c8",
+          "IWD-1d.json": "8bc9f30abfd0753cc0d903f61034b057e0b83b8ad847e9179d7269e4694f87e6",
+          "IWF-1d.json": "2517eb31eb1f51464244cbd2cbb518fd637cb2618283ed6e2436fa1b3dea5087",
+          "IWM-1d.json": "2459c0dea837bdf292382ef32cac81c29b5142c4efbc3ac26826b6df8558dbc8",
+          "LQD-1d.json": "c20896f6a1fe3289c80291fd54434fb89464cb962b17279dd2385070389d7e50",
+          "MTUM-1d.json": "28eb9b65c6016c1b95239bc577b4e2ea662a49d0f9887281f05a531fab00b1db",
+          "NOBL-1d.json": "fc6ec02239205f2b3e80336d386995116baee472ac471bdc624f27111961afcd",
+          "QQQ-1d.json": "96fa43521fbc8c876cd98a19b0800dd80b3604f05a146505b2d28502dedb7413",
+          "QQQM-1d.json": "26f68797f9dff13e7ff7988c8c43c1b92cf136d64d6b73d9a473607381744103",
+          "QUAL-1d.json": "03a84ca9d09b22aa0a8b880d349726165a36890576975acd3e9e17e29db7a545",
+          "RPD-1d.json": "f9bc7bd6d2f71137af27a4862cebb79039634b4214e6a00337aa9b412902df61",
+          "RPV-1d.json": "293f76699cca6286de894671caab5560b8acf6706b9b861f8127552fd38fb8e2",
+          "RSP-1d.json": "702856725d876e2ae345bd91fdcdf11a597c6fc42ed1f71bb4ecdbbc25f4e2e2",
+          "SCHD-1d.json": "6a5c4e012ac4d2b5f3a65783086e755221bab466644239aa6447746901739ef2",
+          "SLV-1d.json": "e644025819bf7b4f3afe243c181a195c63f9e10b60c19fb1bfe5ff2e5a889e8f",
+          "SMH-1d.json": "67478d5fb8969983c0712e63104a8842e995e472769fff1abd1465168b25473a",
+          "SOXX-1d.json": "4042b4a4faa0dc9d5749486937472a06539432e6a106bed6d3cb7769b37f7851",
+          "SPGP-1d.json": "e796295ed5636f52e73076ecc1ae1882261d9d69ee4060722c02b9f7f5c467e0",
+          "SPHD-1d.json": "5af9491f45919047e5898a9f0a2bda63c1b5026230754edda3e8467c8eb9dad8",
+          "SPY-1d.json": "4dab9e1f344083e6dbeb9adbcd3d6922b309045f99293013c7cf21c53bcda6cb",
+          "THD-1d.json": "72521b4a902f41fd7b5c920d594d6ab4150e1cd1375ecf44b6a4028a04263104",
+          "TIP-1d.json": "1a50c964c84a6cd93e5088ccdaba88da3a3a857c5b73309e973897dc3f0a1dfd",
+          "TLT-1d.json": "6d8337a2c16b0482e13dd54e6148ed89fe105b7f906219a2fc942f055e5fbe55",
+          "TUR-1d.json": "abd0eb37e22d6d2ed06cee799d5c6ddab0e70ba4e976d25f8688856f579e2423",
+          "USMV-1d.json": "4f56d6edd2310fbf29ad547424e3b6de5f67ff56c562d0d9114ab1daf5c197da",
+          "VB-1d.json": "a3e90a267db162d11a4ce5ab99008c29ea5f85011a20f6c70feb57b110f46981",
+          "VCSH-1d.json": "719eba29153a0190eab5ec67554f56de96a52951d272f2417fa038ede2ca894c",
+          "VEA-1d.json": "fe6ac92a4d270fba9a95cf77ef2670d10aafc23239aed147883bfb0e88164acc",
+          "VFMF-1d.json": "fa57f08fbde659f7cc38a0ad54fdbf897d4826b717a13b0afe3c575a2c9aa5e7",
+          "VGSH-1d.json": "625eaf7c7e91d5549f7f86dd7fa3aaf80ee34a9bb8829d2a59ebc2e93edc6ee1",
+          "VLUE-1d.json": "e01b41d40a3f7bae89ce4686f5b72db71a08ebf35e5c1732f25e59bddf3c4266",
+          "VO-1d.json": "a58ea29194f4433b0ee02cdc818fdfdee853afc97d3feb7985814975b4817ba8",
+          "VOO-1d.json": "e001e43e4b261240699f81e4ee723a68b42940b2ca62263c64f7af4bc52b7ddc",
+          "VT-1d.json": "ea4ded14f923da38b32803650e8bcc9f07632497d12ffe8494be18f21e7e894a",
+          "VTI-1d.json": "203d97fd1724ee3715699916fa93c0fe86c70ea121851951ee8d4f48834b9b21",
+          "VTV-1d.json": "dc1f6d92c5f59391fe6956fdc6e6aeba283c7bd832cd0d5e2e79cada8243fc8e",
+          "VUG-1d.json": "b746ab34a5adbd594cfb86c50aacdaa1769b6e829904b4c449e55930f7c976d2",
+          "VWO-1d.json": "cb90299ba786e57ea4aaa1d491493c58cfebc56bfd82975b6d5b3d8d9cf5bfb1",
+          "VXUS-1d.json": "62e7afff8c397315dff18032ac7fa51fd2f8952c3bc575e34518e1e247e6af67",
+          "VYM-1d.json": "2d6ccc4206b39a6d59adf10d273298725e1590b5cfb371193dba5c5ccb45c420",
+          "XLB-1d.json": "dc9194f001fedb67719429d100fc0c2ebded1356326a63da282097bb794c473f",
+          "XLC-1d.json": "8b9f1e534b43ad21a8471fedefcc22cdc35ca082895ee86b33da6e7aec2d2d41",
+          "XLE-1d.json": "82c1ea15c5ab25281660597e08c3042ad77df98e4c34f0ba75d4e354afc598ea",
+          "XLF-1d.json": "8262fcd524ab7ec537d7a48bffa102cd08f8d644c47f221b10e14f6f03cc1395",
+          "XLI-1d.json": "a55107db82c6a35e39438f30d141eac4419cb684600c92f859b5c45d6d080375",
+          "XLK-1d.json": "4d0097f199a3f03e296d67711526bfc60ea0c38a5c14a35a85c11f4fbd596675",
+          "XLP-1d.json": "a95e6f98d84fd31e902ba8b5df4ff69aa6770303bf82f632cecc04fd899990a1",
+          "XLRE-1d.json": "7319321cc68b90754cbe650f63d6a235be1d200e60cee4c41fc751b30eac66c9",
+          "XLU-1d.json": "0a43da7a453d1378f8c6c4704fc5a470f34cf75c990ec65fd2fbeaffc00e490d",
+          "XLV-1d.json": "f0046114943e68ae01c1629cd89346835e8e5b4f7b50533b5f249ff4b7dda528",
+          "XLY-1d.json": "142e8973693dfae3c40fcc286f297d4849f32feb6363d8fa87bfb5be1a3dd519"
+        }
+      }
+    },
+    "id": "STUDY-0001",
+    "method": {
+      "code": [
+        "src/study.rs (analytics_kit::study::compute)",
+        "examples/study_etf_universe (loader + manifest + article)"
+      ],
+      "hhi_weights": "|daily return| shares, largest-remainder rounded to exactly 10000 bp, ties by symbol order",
+      "ordering": "symbols lexicographic, dates ascending, every sum in that order, single thread",
+      "percentiles": "linear interpolation at rank p*(n-1) over ascending order statistics (numpy default)",
+      "seeds": "none: the pipeline is deterministic (no sampling, no threads, no hash maps)",
+      "tolerance": {
+        "f64": "|actual - expected| <= 1e-12 + 1e-12 * |expected| (NS-20/21)",
+        "integers": "exact"
+      }
+    },
+    "program": "WS-G",
+    "question": "How did drawdown depth, cross-sectional concentration and market beta co-move across the 85-ETF universe over the taped window (2021-12-10 to 2026-12-09)?",
+    "reproduction": {
+      "fixture_dir": "tests/fixtures/study",
+      "inputs": {
+        "files": 12,
+        "panel_sha256": "8baf811ddd334e1e97f1244623cfe1e2de80e60abc618f2f4012d15f954e5ee8",
+        "sha256": {
+          "EEM-1d.json": "f03cb6a7f22c108ab87fe45b23766f12a9b5440f0ba6c840550aaa31ebcbdc2a",
+          "EFA-1d.json": "70401effe5f3fb510532d4e9516904f561bcb5c7e0243fbfe408ec2b28836a9d",
+          "GLD-1d.json": "51ad8b0acd763aed9b3f73436c02e4e2ac105a530d6c50df0ee04deaa34bdb4e",
+          "HYG-1d.json": "a30f1d2878b4eaecb9178538e1b2746a5be1abcf96156da638441194b52e821c",
+          "IWM-1d.json": "d9f7abb8a26f360e88b0a0b6b655133ea60f42179715c5f76f190611209cb3ea",
+          "LQD-1d.json": "7f5eba14765e3aca89360c38ec6cf69dd897728269abeba5bc0c98ed0a458b7e",
+          "QQQ-1d.json": "6083bbba0e69bc8cac5a19c30b43708614e2589e210e7852341711e0b882bb2a",
+          "SPY-1d.json": "2c52b3167bcae2dfb46d006f6a6a2655a8585bbb126cb615c8188bf4abc3474c",
+          "TLT-1d.json": "b103602e058a0b5500f25030cfc1e3498707e494812ea0f0b102e1e966f7516d",
+          "XLF-1d.json": "c1a3f3b20639b6c461098ec224a6ea5d25c02b435c3b7301346fad882273ee61",
+          "XLK-1d.json": "a00682e4904ec1b02465e43c4a1dfaecaec2d46cb9cb15fc6e358fd3e7091d58",
+          "XLRE-1d.json": "01c04fa3c4300cacd7a9cca654072290739dc9a4f53159b3a894ac575d70b679"
+        }
+      },
+      "results": {
+        "concentration": {
+          "bands": {
+            "highly_concentrated": 1,
+            "moderately_concentrated": 20,
+            "unconcentrated": 238
+          },
+          "corr_abs_portfolio_return": -0.44691937574509416,
+          "corr_underwater": 0.07746162029858186,
+          "effective_n": {
+            "max": 11.435283613330064,
+            "median": 8.61941011860136,
+            "min": 3.84536613769041,
+            "p10": 6.8446698959636665,
+            "p90": 9.941504810131514
+          },
+          "hhi_bp": {
+            "max": 26005326.0,
+            "median": 11601722.0,
+            "min": 8744864.0,
+            "p10": 10058846.8,
+            "p90": 14610004.400000002
+          },
+          "hhi_max_day": {
+            "date": 20220708,
+            "hhi_bp": 26005326,
+            "top_share_pct": 45.27,
+            "top_symbol": "TLT"
+          },
+          "hhi_min_day": {
+            "date": 20220613,
+            "hhi_bp": 8744864,
+            "top_share_pct": 11.03,
+            "top_symbol": "XLRE"
+          }
+        },
+        "drawdowns": {
+          "count": 12,
+          "max": -0.18475647851002863,
+          "median": -0.28768850468220264,
+          "min": -0.3883225008440812,
+          "p10": -0.353772183637107,
+          "p90": -0.2146561714177386,
+          "recovered": 0,
+          "unrecovered": 12,
+          "worst": [
+            {
+              "max_drawdown": -0.3883225008440812,
+              "recovery_date": null,
+              "symbol": "TLT",
+              "trough_date": 20221024
+            },
+            {
+              "max_drawdown": -0.35439183321412154,
+              "recovery_date": null,
+              "symbol": "QQQ",
+              "trough_date": 20221103
+            },
+            {
+              "max_drawdown": -0.3481953374439759,
+              "recovery_date": null,
+              "symbol": "XLRE",
+              "trough_date": 20221014
+            },
+            {
+              "max_drawdown": -0.34016415745825845,
+              "recovery_date": null,
+              "symbol": "XLK",
+              "trough_date": 20221012
+            },
+            {
+              "max_drawdown": -0.3327433366587475,
+              "recovery_date": null,
+              "symbol": "EEM",
+              "trough_date": 20221024
+            }
+          ]
+        },
+        "factor": {
+          "alpha": -0.0002871033787420484,
+          "beta_hml": 0.020410500005431452,
+          "beta_mkt": 0.7042777835159139,
+          "beta_smb": 0.21060071347767598,
+          "n": 259,
+          "r2": 0.9294809832762105,
+          "t_alpha": -0.09352786602710156,
+          "t_hml": 6.6706388810907535,
+          "t_mkt": 199.7662561506707,
+          "t_smb": 57.99923581455414
+        },
+        "portfolio": {
+          "annualized_vol": 0.18183850790769626,
+          "final_equity": 0.8082475167091737,
+          "max_drawdown": -0.263425263552188,
+          "recovery_date": null,
+          "total_return": -0.19175248329082628,
+          "trough_date": 20221014,
+          "underwater_at_end": -0.19874864313133886
+        },
+        "rolling_beta": {
+          "last": 0.7936185469413886,
+          "max": 0.7975149866390251,
+          "median": 0.6976309419336263,
+          "min": 0.6552992510805303,
+          "share_above_one": 0.0,
+          "tracking_error_max": 0.10549017472269698,
+          "window": 63,
+          "windows": 197
+        },
+        "tail": {
+          "kurtosis": 1.2918425486826646,
+          "skew": 0.28760979146882365,
+          "var_p95": 0.018452302617554966,
+          "var_p99": 0.026911782454763528
+        },
+        "universe": {
+          "benchmark": "SPY",
+          "days": 260,
+          "end_date": 20221221,
+          "return_days": 259,
+          "start_date": 20211210,
+          "symbols": 12,
+          "trading_days_per_year": 252.0
+        }
+      }
+    },
+    "results": {
+      "concentration": {
+        "bands": {
+          "highly_concentrated": 0,
+          "moderately_concentrated": 1,
+          "unconcentrated": 1252
+        },
+        "corr_abs_portfolio_return": -0.338320584537282,
+        "corr_underwater": 0.163873961076839,
+        "effective_n": {
+          "max": 75.71111666325967,
+          "median": 46.8574138268731,
+          "min": 5.475732157408901,
+          "p10": 32.493988741550055,
+          "p90": 62.03069613719845
+        },
+        "hhi_bp": {
+          "max": 18262398.0,
+          "median": 2134134.0,
+          "min": 1320810.0,
+          "p10": 1612105.2,
+          "p90": 3077492.4
+        },
+        "hhi_max_day": {
+          "date": 20240508,
+          "hhi_bp": 18262398,
+          "top_share_pct": 41.53,
+          "top_symbol": "RPD"
+        },
+        "hhi_min_day": {
+          "date": 20220613,
+          "hhi_bp": 1320810,
+          "top_share_pct": 2.89,
+          "top_symbol": "ARKK"
+        }
+      },
+      "drawdowns": {
+        "count": 85,
+        "max": -0.06155864484852124,
+        "median": -0.2876783683123165,
+        "min": -0.9585624019361072,
+        "p10": -0.4358921129586919,
+        "p90": -0.18550630146836883,
+        "recovered": 63,
+        "unrecovered": 22,
+        "worst": [
+          {
+            "max_drawdown": -0.9585624019361072,
+            "recovery_date": null,
+            "symbol": "RPD",
+            "trough_date": 20260409
+          },
+          {
+            "max_drawdown": -0.700817608935636,
+            "recovery_date": null,
+            "symbol": "ARKK",
+            "trough_date": 20221228
+          },
+          {
+            "max_drawdown": -0.6511363571613505,
+            "recovery_date": null,
+            "symbol": "SLV",
+            "trough_date": 20261124
+          },
+          {
+            "max_drawdown": -0.5361315453465927,
+            "recovery_date": 20231214,
+            "symbol": "EPOL",
+            "trough_date": 20221012
+          },
+          {
+            "max_drawdown": -0.48954056761868786,
+            "recovery_date": null,
+            "symbol": "TLT",
+            "trough_date": 20261005
+          }
+        ]
+      },
+      "factor": {
+        "alpha": -0.00003715652615492595,
+        "beta_hml": 0.08773098107191439,
+        "beta_mkt": 0.7663870321383577,
+        "beta_smb": 0.17582387202173472,
+        "n": 1226,
+        "r2": 0.9052824932929774,
+        "t_alpha": -0.013525584381537321,
+        "t_hml": 31.987740084972565,
+        "t_mkt": 252.33690064114776,
+        "t_smb": 64.02875921637238
+      },
+      "portfolio": {
+        "annualized_vol": 0.14338954875510435,
+        "final_equity": 1.3961666060682527,
+        "max_drawdown": -0.23491146035050517,
+        "recovery_date": 20240223,
+        "total_return": 0.3961666060682527,
+        "trough_date": 20221014,
+        "underwater_at_end": -0.05886580947632731
+      },
+      "rolling_beta": {
+        "last": 0.7756066340443313,
+        "max": 1.0320061926276836,
+        "median": 0.7767334982546505,
+        "min": 0.6130415276759751,
+        "share_above_one": 0.01343408900083963,
+        "tracking_error_max": 0.12084960880682001,
+        "window": 63,
+        "windows": 1191
+      },
+      "tail": {
+        "kurtosis": 5.322043201605899,
+        "skew": 0.14676441000184112,
+        "var_p95": 0.013987332122120126,
+        "var_p99": 0.02540508231268636
+      },
+      "universe": {
+        "benchmark": "SPY",
+        "days": 1254,
+        "end_date": 20261209,
+        "return_days": 1253,
+        "start_date": 20211210,
+        "symbols": 85,
+        "trading_days_per_year": 252.0
+      }
+    },
+    "roadmap": [
+      "G-01"
+    ],
+    "slug": "etf-universe-drawdown-concentration",
+    "title": "Drawdown, concentration and market beta in the 85-ETF universe"
+  },
+  "fmt": "estate.data",
+  "kind": "quant.study.v1",
+  "updatedAt": "2026-12-09T00:00:00Z",
+  "ver": 1
+}
